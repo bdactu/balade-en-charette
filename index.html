@@ -5,6 +5,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Christmas Cart Ride - 100 niveaux</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;font-family:Arial,sans-serif;background:#07172b;color:white}
@@ -25,14 +26,30 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 #mobile{position:fixed;bottom:58px;left:0;right:0;display:none;justify-content:center;gap:12px;z-index:3}
 #mobile button{width:65px;height:53px;padding:5px;font-size:22px}
 #levelTitle{font-size:17px}
+
+/* Compte Appwrite */
+#accountButton{
+ position:fixed;top:65px;right:12px;z-index:6;
+ margin:0;padding:9px 13px;font-size:13px;
+ border:1px solid #ffffff66;border-radius:10px;
+}
+.accountInput{
+ display:block;width:100%;margin:10px 0;padding:12px;
+ border:1px solid #ffffff66;border-radius:9px;
+ background:#07172b;color:white;font-size:15px;
+}
+.accountMessage{min-height:24px;font-size:13px;overflow-wrap:anywhere}
+.accountSection{border-top:1px solid #ffffff44;margin-top:18px;padding-top:12px}
 @media(max-width:700px){
  #mobile{display:flex}
  #help{bottom:120px;font-size:11px}
  #levels{grid-template-columns:repeat(4,1fr)}
  .info{font-size:11px;padding:8px}
+ #accountButton{top:62px;right:10px;font-size:11px;padding:8px 10px}
 }
 </style>
 </head>
+
 <body>
 
 <div id="hud">
@@ -41,6 +58,8 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
  <div class="info">🚩 <span id="percent">0</span>%</div>
  <div class="info">⭐ <span id="stars">0</span></div>
 </div>
+
+<button id="accountButton">👤 COMPTE</button>
 
 <div id="help">↑ Accélérer · ↓ Freiner · ESPACE : sauter · R : recommencer</div>
 
@@ -54,12 +73,309 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
  <div id="panel"></div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
+
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
 </script>
 
 <script type="module">
 import * as THREE from "three";
+
+/* =========================
+   CONFIGURATION APPWRITE
+========================= */
+
+const APPWRITE_ENDPOINT="https://fra.cloud.appwrite.io/v1";
+const APPWRITE_PROJECT_ID="6b27885500098fbaf998";
+const APPWRITE_DATABASE_ID="6b27895800281b36529f";
+const APPWRITE_TABLE_ID="6b2789ba000fcf19ce5e";
+
+const appwriteClient=new Appwrite.Client()
+ .setEndpoint(APPWRITE_ENDPOINT)
+ .setProject(APPWRITE_PROJECT_ID);
+
+const account=new Appwrite.Account(appwriteClient);
+const tablesDB=new Appwrite.TablesDB(appwriteClient);
+
+let currentUser=null;
+let cloudProgressReady=false;
+let cloudUnlocked=1;
+let cloudLastLevel=1;
+let cloudStars=0;
+let saveQueue=Promise.resolve();
+
+function rowPermissions(userId){
+ return [
+  Appwrite.Permission.read(Appwrite.Role.user(userId)),
+  Appwrite.Permission.update(Appwrite.Role.user(userId))
+ ];
+}
+
+function showAccountMessage(message,isError=false){
+ const el=document.getElementById("accountMessage");
+ if(!el)return;
+ el.textContent=message;
+ el.style.color=isError?"#ffaaaa":"#b9ffd7";
+}
+
+function friendlyError(error){
+ const message=error?.message||"Une erreur inconnue est survenue.";
+ if(error?.code===401)return "Identifiants incorrects ou session expirée.";
+ if(error?.code===403)return "Accès refusé. Vérifie les permissions de la table Progression.";
+ if(error?.code===404)return "La ligne de progression n'existe pas encore.";
+ if(error?.code===409)return "Ce compte existe déjà. Essaie de te connecter.";
+ return message;
+}
+
+/* Récupération ou création de la progression */
+
+async function loadCloudProgress(user){
+ cloudProgressReady=false;
+
+ try{
+  let row;
+
+  try{
+   row=await tablesDB.getRow({
+    databaseId:APPWRITE_DATABASE_ID,
+    tableId:APPWRITE_TABLE_ID,
+    rowId:user.$id
+   });
+  }catch(error){
+   if(error.code!==404)throw error;
+
+   row=await tablesDB.createRow({
+    databaseId:APPWRITE_DATABASE_ID,
+    tableId:APPWRITE_TABLE_ID,
+    rowId:user.$id,
+    data:{
+     userId:user.$id,
+     unlockedLevel:1,
+     lastLevel:1,
+     stars:0
+    },
+    permissions:rowPermissions(user.$id)
+   });
+  }
+
+  cloudUnlocked=Math.max(1,Math.min(100,Number(row.unlockedLevel)||1));
+  cloudLastLevel=Math.max(1,Math.min(100,Number(row.lastLevel)||1));
+  cloudStars=Math.max(0,Number(row.stars)||0);
+
+  unlocked=cloudUnlocked;
+  continueLevel=Math.min(cloudLastLevel,unlocked);
+  totalStars=cloudStars;
+
+  cloudProgressReady=true;
+  starText.textContent=starsCount;
+
+  return true;
+ }catch(error){
+  console.error("Erreur de chargement Appwrite :",error);
+  cloudProgressReady=false;
+  throw error;
+ }
+}
+
+/* Sauvegarde de la progression */
+
+function saveCloudProgress(){
+ if(!currentUser||!cloudProgressReady)return Promise.resolve();
+
+ cloudUnlocked=Math.max(cloudUnlocked,unlocked);
+ cloudLastLevel=Math.max(1,Math.min(100,continueLevel));
+ cloudStars=totalStars;
+
+ const data={
+  userId:currentUser.$id,
+  unlockedLevel:cloudUnlocked,
+  lastLevel:cloudLastLevel,
+  stars:cloudStars
+ };
+
+ saveQueue=saveQueue.then(async()=>{
+  await tablesDB.updateRow({
+   databaseId:APPWRITE_DATABASE_ID,
+   tableId:APPWRITE_TABLE_ID,
+   rowId:currentUser.$id,
+   data,
+   permissions:rowPermissions(currentUser.$id)
+  });
+ }).catch(error=>{
+  console.error("Erreur de sauvegarde :",error);
+ });
+
+ return saveQueue;
+}
+
+/* Connexion */
+
+async function loginAccount(email,password){
+ await account.createEmailPasswordSession({email,password});
+ currentUser=await account.get();
+ await loadCloudProgress(currentUser);
+}
+
+/* Création de compte */
+
+async function createAccount(name,email,password){
+ await account.create({
+  userId:Appwrite.ID.unique(),
+  name,
+  email,
+  password
+ });
+
+ await account.createEmailPasswordSession({email,password});
+ currentUser=await account.get();
+ await loadCloudProgress(currentUser);
+}
+
+/* Déconnexion */
+
+async function logoutAccount(){
+ await saveQueue;
+ await account.deleteSession({sessionId:"current"});
+
+ currentUser=null;
+ cloudProgressReady=false;
+ cloudUnlocked=1;
+ cloudLastLevel=1;
+ cloudStars=0;
+ unlocked=1;
+ continueLevel=1;
+ totalStars=0;
+ starsCount=0;
+ starText.textContent=0;
+
+ showMenu();
+}
+
+/* Interface du compte */
+
+function showAccountScreen(){
+ playing=false;
+ screen.style.display="flex";
+
+ document.getElementById("panel").innerHTML=`
+  <h1>👤 Mon compte</h1>
+  <div id="accountMessage" class="accountMessage"></div>
+
+  <div id="accountForms">
+   <div class="accountSection">
+    <h2>🔐 Connexion</h2>
+    <input class="accountInput" id="loginEmail" type="email" placeholder="Adresse e-mail" autocomplete="email">
+    <input class="accountInput" id="loginPassword" type="password" placeholder="Mot de passe" autocomplete="current-password">
+    <button id="loginButton">SE CONNECTER</button>
+   </div>
+
+   <div class="accountSection">
+    <h2>✨ Créer un compte</h2>
+    <input class="accountInput" id="registerName" type="text" placeholder="Nom (facultatif)" autocomplete="name">
+    <input class="accountInput" id="registerEmail" type="email" placeholder="Adresse e-mail" autocomplete="email">
+    <input class="accountInput" id="registerPassword" type="password" placeholder="Mot de passe (8 caractères minimum)" autocomplete="new-password">
+    <button id="registerButton">CRÉER MON COMPTE</button>
+   </div>
+  </div>
+
+  <div id="connectedArea" style="display:none">
+   <h2>✅ Connecté</h2>
+   <p id="accountEmail"></p>
+   <p>🏆 Niveau débloqué : <span id="accountUnlocked"></span>/100</p>
+   <p>⭐ Étoiles sauvegardées : <span id="accountStars"></span></p>
+   <button id="logoutButton">SE DÉCONNECTER</button>
+  </div>
+
+  <button id="accountBack">RETOUR AU JEU</button>
+ `;
+
+ document.getElementById("accountBack").onclick=showMenu;
+
+ document.getElementById("loginButton").onclick=async()=>{
+  const email=document.getElementById("loginEmail").value.trim();
+  const password=document.getElementById("loginPassword").value;
+
+  if(!email||!password){
+   showAccountMessage("Remplis ton adresse e-mail et ton mot de passe.",true);
+   return;
+  }
+
+  const button=document.getElementById("loginButton");
+  button.disabled=true;
+  showAccountMessage("Connexion en cours…");
+
+  try{
+   await loginAccount(email,password);
+   showAccountScreen();
+  }catch(error){
+   console.error(error);
+   showAccountMessage(friendlyError(error),true);
+  }finally{
+   button.disabled=false;
+  }
+ };
+
+ document.getElementById("registerButton").onclick=async()=>{
+  const name=document.getElementById("registerName").value.trim();
+  const email=document.getElementById("registerEmail").value.trim();
+  const password=document.getElementById("registerPassword").value;
+
+  if(!email||!password){
+   showAccountMessage("Renseigne ton adresse e-mail et ton mot de passe.",true);
+   return;
+  }
+
+  if(password.length<8){
+   showAccountMessage("Le mot de passe doit contenir au moins 8 caractères.",true);
+   return;
+  }
+
+  const button=document.getElementById("registerButton");
+  button.disabled=true;
+  showAccountMessage("Création du compte en cours…");
+
+  try{
+   await createAccount(name,email,password);
+   showAccountScreen();
+  }catch(error){
+   console.error(error);
+   showAccountMessage(friendlyError(error),true);
+  }finally{
+   button.disabled=false;
+  }
+ };
+
+ if(currentUser){
+  document.getElementById("accountForms").style.display="none";
+  document.getElementById("connectedArea").style.display="block";
+  document.getElementById("accountEmail").textContent=currentUser.email;
+  document.getElementById("accountUnlocked").textContent=unlocked;
+  document.getElementById("accountStars").textContent=totalStars;
+  showAccountMessage("Ta progression est synchronisée avec Appwrite.");
+  document.getElementById("logoutButton").onclick=async()=>{
+   try{
+    await logoutAccount();
+   }catch(error){
+    showAccountMessage(friendlyError(error),true);
+   }
+  };
+ }
+}
+
+document.getElementById("accountButton").onclick=showAccountScreen;
+
+/* Vérifier une session déjà existante */
+
+async function restoreSession(){
+ try{
+  currentUser=await account.get();
+  await loadCloudProgress(currentUser);
+ }catch(error){
+  currentUser=null;
+  cloudProgressReady=false;
+ }
+}
 
 /* =========================
    CONFIGURATION GÉNÉRALE
@@ -94,6 +410,8 @@ const snowMat=mat(0xeaf7ff);
 
 let level=1;
 let unlocked=1;
+let continueLevel=1;
+let totalStars=0;
 let progress=0;
 let speed=0;
 let starsCount=0;
@@ -158,7 +476,7 @@ function clearGroup(group){
   const child=group.children[0];
   group.remove(child);
   if(child.geometry)child.geometry.dispose();
-  if(child.material) {
+  if(child.material){
    if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
    else child.material.dispose();
   }
@@ -514,10 +832,10 @@ function jump(){
 function update(){
  if(!playing)return;
 
- if(keys.ArrowUp||keys.w) speed+=.006;
+ if(keys.ArrowUp||keys.w)speed+=.006;
  else speed-=.002;
 
- if(keys.ArrowDown||keys.s) speed-=.008;
+ if(keys.ArrowDown||keys.s)speed-=.008;
 
  speed=THREE.MathUtils.clamp(speed,0,maxSpeed());
 
@@ -580,7 +898,7 @@ function showMenu(){
  <button id="showLevels">CHOISIR UN NIVEAU</button>
  `;
 
- document.getElementById("continue").onclick=()=>startLevel(unlocked);
+ document.getElementById("continue").onclick=()=>startLevel(continueLevel);
  document.getElementById("showLevels").onclick=showLevels;
 }
 
@@ -617,6 +935,7 @@ function showLevels(){
 
 function startLevel(n){
  level=n;
+ continueLevel=n;
  progress=0;
  speed=0;
  starsCount=0;
@@ -631,6 +950,9 @@ function startLevel(n){
  screen.style.display="none";
 
  buildLevel();
+
+ // Enregistrer le dernier niveau joué.
+ saveCloudProgress();
 }
 
 function endLevel(won){
@@ -639,6 +961,8 @@ function endLevel(won){
 
  if(won){
   unlocked=Math.max(unlocked,Math.min(100,level+1));
+  continueLevel=Math.min(100,level+1);
+  totalStars+=starsCount;
 
   const final=level===100;
 
@@ -656,7 +980,11 @@ function endLevel(won){
   };
   document.getElementById("levelsButton").onclick=showLevels;
 
+  saveCloudProgress();
+
  }else{
+  continueLevel=level;
+
   document.getElementById("panel").innerHTML=`
    <h1>💥 Oups !</h1>
    <h2>Tu as rencontré un obstacle !</h2>
@@ -667,6 +995,8 @@ function endLevel(won){
 
   document.getElementById("retry").onclick=()=>startLevel(level);
   document.getElementById("levelsButton").onclick=showLevels;
+
+  saveCloudProgress();
  }
 }
 
@@ -760,6 +1090,14 @@ addEventListener("resize",()=>{
 buildCart();
 showMenu();
 animate();
+
+restoreSession().then(()=>{
+ if(currentUser){
+  showMenu();
+ }
+}).catch(error=>{
+ console.error("Restauration de session impossible :",error);
+});
 
 </script>
 </body>
