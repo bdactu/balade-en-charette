@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -11,14 +10,12 @@ body{margin:0;overflow:hidden;font-family:Arial,sans-serif;background:#07172b;co
 canvas{display:block}
 #hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:7px;pointer-events:none;z-index:2;flex-wrap:wrap}
 .info{background:#102b46ef;border:1px solid #ffffff55;padding:10px 13px;border-radius:12px;font-weight:bold;font-size:13px}
-#levelSelector{pointer-events:auto;cursor:pointer;user-select:none}
-#levelSelector:hover{background:#1b4264}
-#help{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);background:#102b46ef;padding:11px 15px;border-radius:12px;text-align:center;font-size:13px;z-index:3;white-space:nowrap}
+#help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#102b46ef;padding:11px 15px;border-radius:12px;text-align:center;font-size:13px;z-index:2}
 #speedPanel{position:fixed;right:12px;bottom:12px;z-index:3;background:#102b46ed;border:1px solid #ffffff66;border-radius:14px;padding:12px 14px;min-width:145px;text-align:center}
 #speedValue{font-size:25px;font-weight:bold;color:#f5c400}
 #speedLabel{font-size:11px;color:#dcecff}
 #regulatorButton{font-size:12px;padding:8px 10px;margin:7px 0 0;width:100%}
-#screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#061426dd;text-align:center;padding:15px;z-index:5;overflow:auto}
+#screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#061426dd;text-align:center;padding:15px;z-index:5;overflow:auto}
 #panel{width:min(650px,100%);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#17476c,#09233d);border:2px solid #ffffff77;border-radius:22px;padding:24px;box-shadow:0 15px 50px #0008}
 h1{font-size:clamp(27px,6vw,43px);margin:0 0 12px}
 button{border:0;border-radius:11px;background:#f5c400;color:#17283b;font-weight:bold;font-size:16px;padding:12px 19px;cursor:pointer;margin:5px}
@@ -32,20 +29,16 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 #mobile{position:fixed;bottom:80px;left:0;right:0;display:none;justify-content:center;gap:12px;z-index:3}
 #mobile button{width:65px;height:53px;padding:5px;font-size:22px}
 #mobile .cameraButton{font-size:17px}
-#startButton{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:4;min-width:190px;padding:15px 28px;font-size:19px;box-shadow:0 5px 20px #0008}
-#accountButton{position:fixed;left:15px;bottom:12px;z-index:4;background:#102b46;color:white;border:1px solid #ffffff88;padding:13px 20px}
 .smallText{font-size:13px;line-height:1.6;color:#e0edfa}
 @media(max-width:700px){
  #mobile{display:flex}
- #help{bottom:145px;font-size:10px;max-width:96%;white-space:normal;line-height:1.5}
- #speedPanel{bottom:12px;right:8px;min-width:105px;padding:8px}
+ #help{bottom:145px;font-size:10px;max-width:95%;line-height:1.5}
+ #speedPanel{bottom:12px;right:10px;min-width:112px;padding:8px}
  #speedValue{font-size:21px}
  #speedLabel{font-size:10px}
- #regulatorButton{font-size:9px;padding:7px 3px}
+ #regulatorButton{font-size:10px;padding:7px}
  #levels{grid-template-columns:repeat(4,1fr)}
  .info{font-size:10px;padding:7px}
- #startButton{bottom:12px;min-width:145px;font-size:15px;padding:13px 15px}
- #accountButton{left:7px;bottom:12px;font-size:12px;padding:11px 10px}
 }
 </style>
 </head>
@@ -53,9 +46,7 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 
 <div id="hud">
  <div class="info">🎄 CHRISTMAS CART RIDE</div>
- <div class="info" id="levelSelector" title="Cliquer pour choisir un niveau">
-  🏆 NIVEAU <span id="levelHud">1</span><span id="levelMax">/100</span>
- </div>
+ <div class="info">🏆 NIVEAU <span id="levelHud">1</span><span id="levelMax">/100</span></div>
  <div class="info">🚩 <span id="percent">0</span>%</div>
  <div class="info">⭐ <span id="stars">0</span></div>
 </div>
@@ -76,9 +67,6 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
  <button id="cameraRight" class="cameraButton">↷</button>
 </div>
 
-<button id="startButton">▶ DÉMARRER</button>
-<button id="accountButton">👤 COMPTE</button>
-
 <div id="screen"><div id="panel"></div></div>
 
 <script type="importmap">
@@ -89,19 +77,22 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 import * as THREE from "three";
 
 /* =========================================
-   CONFIGURATION
+   CONFIGURATION ADMIN
 ========================================= */
 
-// Attention : les identifiants placés dans un fichier HTML
-// sont visibles par les visiteurs. Ce système est une simple
-// protection d'interface, pas une authentification sécurisée.
-const ADMIN_EMAIL="pierrickpoitout@gmail.com";
-const ADMIN_PASSWORD="balade-en-charette";
-
-const SAVE_KEY="christmasCartRide_save_v3";
+// Modifie ces deux valeurs pour choisir tes identifiants.
+// Attention : ces valeurs seront visibles dans le code public du site.
+const ADMIN_EMAIL="admin@exemple.fr";
+const ADMIN_PASSWORD="CHANGE-MOI-AVANT-PUBLICATION";
 
 let adminMode=false;
 let adminOriginalProgress=null;
+
+/* =========================================
+   SAUVEGARDE LOCALE
+========================================= */
+
+const SAVE_KEY="christmasCartRide_save_v2";
 
 let level=1;
 let unlocked=1;
@@ -109,87 +100,16 @@ let continueLevel=1;
 let totalStars=0;
 let bonusUnlocked=false;
 
-let progress=0;
-let speed=0;
-let starsCount=0;
-let playing=false;
-let jumpHeight=0;
-let jumpVelocity=0;
-let jumpPressed=false;
-let keys={};
-let total=422;
-
-let obstacles=[];
-let stars=[];
-let environment=[];
-let trackGroup=null;
-let cart=null;
-
-let cameraOrbit=0;
-const CAMERA_ROTATION_SPEED=.035;
-const CAMERA_DISTANCE=9;
-
-let regulatorOn=false;
-const REGULATOR_LIMIT=.30;
-
-let bonusEnding=false;
-let endingTime=0;
-let bonusToys=[];
-let bonusTrucks=[];
-let lastCollision=null;
-let bonusStage="";
-
-const bonusDecorZones=[
- {start:0,end:1200,name:"EXTÉRIEUR"},
- {start:1200,end:2700,name:"MAGASIN DE JOUETS"},
- {start:2700,end:4300,name:"FABRIQUE"},
- {start:4300,end:6560,name:"COUR DES CAMIONS"},
- {start:6560,end:8000,name:"RETOUR À LA MAISON"}
-];
-
-/* =========================================
-   INTERFACE
-========================================= */
-
-const levelHud=document.getElementById("levelHud");
-const levelMax=document.getElementById("levelMax");
-const percent=document.getElementById("percent");
-const starText=document.getElementById("stars");
-const screen=document.getElementById("screen");
-const panel=document.getElementById("panel");
-const speedValue=document.getElementById("speedValue");
-const regulatorButton=document.getElementById("regulatorButton");
-const startButton=document.getElementById("startButton");
-const accountButton=document.getElementById("accountButton");
-
-function openPopup(){
- screen.style.display="flex";
- startButton.style.display="none";
- accountButton.style.display="none";
-}
-
-function closePopup(){
- screen.style.display="none";
-}
-
-function showMenu(){
- playing=false;
- bonusEnding=false;
- closePopup();
- startButton.style.display="block";
- accountButton.style.display="block";
- startButton.textContent="▶ DÉMARRER";
- accountButton.textContent=adminMode?"🔐 COMPTE ADMIN":"👤 COMPTE";
-}
-
-/* =========================================
-   SAUVEGARDE
-========================================= */
-
 function saveGame(){
  if(adminMode)return;
 
- const data={version:3,unlocked,continueLevel,totalStars,bonusUnlocked};
+ const data={
+  version:2,
+  unlocked,
+  continueLevel,
+  totalStars,
+  bonusUnlocked
+ };
 
  try{
   localStorage.setItem(SAVE_KEY,JSON.stringify(data));
@@ -218,14 +138,14 @@ function loadGame(){
 loadGame();
 
 /* =========================================
-   CONNEXION ADMIN
+   ADMIN
 ========================================= */
 
 function showAdminLogin(){
  playing=false;
- openPopup();
+ screen.style.display="flex";
 
- panel.innerHTML=`
+ document.getElementById("panel").innerHTML=`
   <h1>🔐 Connexion Admin</h1>
   <p>Accès réservé à l'administration de Christmas Cart Ride.</p>
   <form id="adminForm">
@@ -253,29 +173,13 @@ function showAdminLogin(){
  };
 }
 
-function showAccount(){
- if(!adminMode){
-  showAdminLogin();
-  return;
- }
-
- playing=false;
- openPopup();
-
- panel.innerHTML=`
-  <h1>👤 Compte administrateur</h1>
-  <p style="color:#f5c400;font-weight:bold">🔐 MODE ADMIN ACTIVÉ</p>
-  <p>Tous les niveaux sont débloqués.</p>
-  <button id="accountLogout">🚪 DÉCONNEXION</button>
-  <button id="accountBack">RETOUR</button>
- `;
-
- document.getElementById("accountLogout").onclick=logoutAdmin;
- document.getElementById("accountBack").onclick=showMenu;
-}
-
 function loginAdmin(){
- adminOriginalProgress={unlocked,continueLevel,totalStars,bonusUnlocked};
+ adminOriginalProgress={
+  unlocked,
+  continueLevel,
+  totalStars,
+  bonusUnlocked
+ };
 
  adminMode=true;
  unlocked=100;
@@ -284,7 +188,6 @@ function loginAdmin(){
  totalStars=0;
 
  showMenu();
- updateRegulatorButton();
 }
 
 function logoutAdmin(){
@@ -299,11 +202,8 @@ function logoutAdmin(){
 
  adminOriginalProgress=null;
  regulatorOn=false;
- lastCollision=null;
-
  saveGame();
  showMenu();
- updateRegulatorButton();
 }
 
 /* =========================================
@@ -315,7 +215,6 @@ scene.background=new THREE.Color(0x9bcce8);
 scene.fog=new THREE.Fog(0x9bcce8,45,190);
 
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,900);
-
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -332,11 +231,8 @@ scene.add(sun);
 const mat=c=>new THREE.MeshStandardMaterial({color:c});
 const woodMat=mat(0x76513a);
 const railMat=new THREE.MeshStandardMaterial({
- color:0xd9e5ef,
- metalness:.45,
- roughness:.3,
- emissive:0x52677d,
- emissiveIntensity:.55
+ color:0xd9e5ef,metalness:.45,roughness:.3,
+ emissive:0x52677d,emissiveIntensity:.55
 });
 const redMat=mat(0xc52c35);
 const greenMat=mat(0x087849);
@@ -344,8 +240,43 @@ const goldMat=mat(0xf5c400);
 const darkMat=mat(0x202c38);
 const snowMat=mat(0xeaf7ff);
 
+let progress=0;
+let speed=0;
+let starsCount=0;
+let playing=false;
+let jumpHeight=0;
+let jumpVelocity=0;
+let jumpPressed=false;
+let keys={};
+let total=420;
+let obstacles=[];
+let stars=[];
+let environment=[];
+let trackGroup=null;
+let cart=null;
+
+let cameraOrbit=0;
+const CAMERA_ROTATION_SPEED=.035;
+const CAMERA_DISTANCE=9;
+
+let regulatorOn=false;
+const REGULATOR_LIMIT=.30;
+let bonusEnding=false;
+let endingTime=0;
+let bonusToys=[];
+let bonusTrucks=[];
+let bonusStage="";
+
+const levelHud=document.getElementById("levelHud");
+const levelMax=document.getElementById("levelMax");
+const percent=document.getElementById("percent");
+const starText=document.getElementById("stars");
+const screen=document.getElementById("screen");
+const speedValue=document.getElementById("speedValue");
+const regulatorButton=document.getElementById("regulatorButton");
+
 /* =========================================
-   OUTILS 3D
+   OUTILS
 ========================================= */
 
 function addBox(parent,x,y,z,w,h,d,color){
@@ -359,10 +290,8 @@ function addBox(parent,x,y,z,w,h,d,color){
 
 function disposeObject(object){
  if(!object)return;
-
  object.traverse(child=>{
   if(child.geometry)child.geometry.dispose();
-
   if(child.material){
    if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
    else child.material.dispose();
@@ -372,7 +301,6 @@ function disposeObject(object){
 
 function clearGroup(group){
  if(!group)return;
-
  while(group.children.length){
   const child=group.children[0];
   group.remove(child);
@@ -407,15 +335,22 @@ function clearLevel(){
 
  bonusToys=[];
  bonusTrucks=[];
- lastCollision=null;
 }
 
 /* =========================================
-   TRACÉ ET DIFFICULTÉ
+   DIFFICULTÉ ET TRACÉ
 ========================================= */
 
 function difficulty(){
  return (Math.min(level,100)-1)/99;
+}
+
+function obstacleCount(){
+ return Math.floor(5+Math.min(level,100)*.24);
+}
+
+function obstacleSpacing(){
+ return 42-difficulty()*19;
 }
 
 function maxSpeed(){
@@ -427,52 +362,44 @@ function smooth(a,b,t){
  return v*v*(3-2*v);
 }
 
-function startingBump(z){
- const center=10;
- const radius=5;
- const distance=Math.abs(z-center);
-
- if(distance>=radius)return 0;
-
- const q=distance/radius;
- return 4.8*(.5+.5*Math.cos(Math.PI*q));
-}
-
-function verticalFeatures(z,start,end,count=10,height=4.8){
- const length=end-start;
- const spacing=length/(count+1);
- const radius=spacing*.28;
- let result=0;
-
- for(let i=1;i<=count;i++){
-  const center=start+i*spacing;
-  const distance=Math.abs(z-center);
-
-  if(distance<radius){
-   const q=distance/radius;
-   result+=height*(.5+.5*Math.cos(Math.PI*q));
-  }
- }
-
- return result;
-}
+/* =========================================
+   PARCOURS BONUS : VIRAGES ET LOOPINGS
+========================================= */
 
 function bonusTrack(z){
  const t=THREE.MathUtils.clamp(z/total,0,1);
 
+ // Plusieurs virages successifs sur toute la longueur.
  let x=
   Math.sin(t*Math.PI*10)*10+
   Math.sin(t*Math.PI*19)*4+
-  Math.sin(t*Math.PI*31)*1.8+
-  Math.sin(t*Math.PI*6)*5;
+  Math.sin(t*Math.PI*31)*1.8;
 
- let y=4+Math.sin(t*Math.PI*8)*1.5+Math.sin(t*Math.PI*18)*.8;
+ // Deux loopings verticaux et des bosses.
+ let y=4+
+  Math.sin(t*Math.PI*8)*1.5+
+  Math.sin(t*Math.PI*18)*.8;
 
- for(const zone of bonusDecorZones){
-  y+=verticalFeatures(z,zone.start,zone.end,10,4.8);
+ const loop1=.25;
+ const loop2=.67;
+ const loopWidth=.075;
+
+ for(const center of [loop1,loop2]){
+  const start=center-loopWidth/2;
+  const end=center+loopWidth/2;
+
+  if(t>=start&&t<=end){
+   const q=(t-start)/loopWidth;
+   const angle=q*Math.PI*2;
+   const fade=Math.sin(Math.PI*q);
+   y+=5.5*(1-Math.cos(angle))*fade;
+   x+=Math.sin(angle)*2.5*fade;
+  }
  }
 
- y+=startingBump(z);
+ // Grandes courbes supplémentaires dans la cour des camions.
+ x+=Math.sin(t*Math.PI*6)*5;
+
  return {x,y,z};
 }
 
@@ -498,27 +425,39 @@ function track(z){
  for(let i=0;i<turnCenters.length;i++){
   const center=turnCenters[i];
   const strength=3.5+(i%2)*2;
-
   x+=Math.sin((z-center)*.075)*strength*
     Math.exp(-Math.pow((z-center)/15,2));
  }
 
- y+=verticalFeatures(z,0,total,10,4.8);
- y+=startingBump(z);
+ const loopCenters=[total*.36,total*.72];
+ const loopRadius=4.2+d*.7;
+ const loopWidth=27;
+
+ for(const center of loopCenters){
+  const start=center-loopWidth/2;
+  const end=center+loopWidth/2;
+
+  if(z>=start&&z<=end){
+   const t=(z-start)/loopWidth;
+   const angle=t*Math.PI*2;
+   const fade=Math.sin(Math.PI*t);
+   x+=Math.sin(angle)*loopRadius*fade;
+   y+=loopRadius*(1-Math.cos(angle))*fade;
+  }
+ }
 
  return {x,y,z};
 }
 
 /* =========================================
-   DÉCORS
+   DÉCORS DE NOËL
 ========================================= */
 
 function tree(x,y,z,size=1){
  const group=new THREE.Group();
 
  const trunk=new THREE.Mesh(
-  new THREE.CylinderGeometry(.15,.2,.7,8),
-  woodMat
+  new THREE.CylinderGeometry(.15,.2,.7,8),woodMat
  );
  trunk.position.y=.35;
  group.add(trunk);
@@ -562,23 +501,23 @@ function buildToyShop(){
  scene.background=new THREE.Color(0x452d50);
  scene.fog=new THREE.Fog(0x452d50,45,190);
 
- const floor=new THREE.Mesh(
-  new THREE.PlaneGeometry(180,total+100),
-  mat(0xb9a4a0)
- );
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(180,total+100),mat(0xb9a4a0));
  floor.rotation.x=-Math.PI/2;
  floor.position.set(0,-7,210);
  scene.add(floor);
  environment.push(floor);
 
  for(const x of [-35,35]){
-  environment.push(addBox(scene,x,5,210,1,25,total+80,0x8c5361));
+  const wall=addBox(scene,x,5,210,1,25,total+80,0x8c5361);
+  environment.push(wall);
  }
 
- environment.push(addBox(scene,0,18,210,70,1,total+80,0x26374d));
+ const ceiling=addBox(scene,0,18,210,70,1,total+80,0x26374d);
+ environment.push(ceiling);
 
  for(let z=0;z<total;z+=18){
-  environment.push(addBox(scene,0,17,z,70,.5,.5,0xf5c400));
+  const beam=addBox(scene,0,17,z,70,.5,.5,0xf5c400);
+  environment.push(beam);
 
   const light=new THREE.PointLight(0xffe6a8,1.3,25);
   light.position.set(0,15,z);
@@ -593,7 +532,6 @@ function buildToyShop(){
 
   for(const side of [-1,1]){
    const shelf=new THREE.Group();
-
    addBox(shelf,0,1.1,0,5,2.2,2,0x70472e);
    addBox(shelf,0,2.2,0,5.1,.15,2.1,0x3e2a23);
 
@@ -620,7 +558,7 @@ function buildToyShop(){
 }
 
 /* =========================================
-   ENVIRONNEMENT DU BONUS
+   ENVIRONNEMENT BONUS
 ========================================= */
 
 function buildBonusEnvironment(){
@@ -641,23 +579,14 @@ function buildBonusEnvironment(){
  }
 
  const shopStart=1200,shopEnd=2700;
-
- environment.push(addBox(
-  scene,0,-7,(shopStart+shopEnd)/2,
-  80,.5,shopEnd-shopStart,0xb9a4a0
- ));
+ const shopFloor=addBox(scene,0,-7,(shopStart+shopEnd)/2,80,.5,shopEnd-shopStart,0xb9a4a0);
+ environment.push(shopFloor);
 
  for(const x of [-35,35]){
-  environment.push(addBox(
-   scene,x,6,(shopStart+shopEnd)/2,
-   1,27,shopEnd-shopStart,0x8c5361
-  ));
+  environment.push(addBox(scene,x,6,(shopStart+shopEnd)/2,1,27,shopEnd-shopStart,0x8c5361));
  }
 
- environment.push(addBox(
-  scene,0,20,(shopStart+shopEnd)/2,
-  72,1,shopEnd-shopStart,0x26374d
- ));
+ environment.push(addBox(scene,0,20,(shopStart+shopEnd)/2,72,1,shopEnd-shopStart,0x26374d));
 
  for(let z=shopStart+25;z<shopEnd;z+=55){
   const p=track(z);
@@ -683,43 +612,27 @@ function buildBonusEnvironment(){
  }
 
  const factoryStart=2700,factoryEnd=4300;
-
- environment.push(addBox(
-  scene,0,-7,(factoryStart+factoryEnd)/2,
-  90,.5,factoryEnd-factoryStart,0x68717d
- ));
+ environment.push(addBox(scene,0,-7,(factoryStart+factoryEnd)/2,90,.5,factoryEnd-factoryStart,0x68717d));
 
  for(const x of [-38,38]){
-  environment.push(addBox(
-   scene,x,7,(factoryStart+factoryEnd)/2,
-   1,30,factoryEnd-factoryStart,0x45566c
-  ));
+  environment.push(addBox(scene,x,7,(factoryStart+factoryEnd)/2,1,30,factoryEnd-factoryStart,0x45566c));
  }
 
- environment.push(addBox(
-  scene,0,22,(factoryStart+factoryEnd)/2,
-  78,1,factoryEnd-factoryStart,0x26374d
- ));
+ environment.push(addBox(scene,0,22,(factoryStart+factoryEnd)/2,78,1,factoryEnd-factoryStart,0x26374d));
 
  for(let z=factoryStart+35;z<factoryEnd;z+=65){
   const p=track(z);
   const machine=new THREE.Group();
-
   addBox(machine,0,1,0,5,3,4,0x3978bd);
   addBox(machine,0,2.8,0,4,.4,3.5,0xf5c400);
   addBox(machine,0,3.8,0,1.3,1.5,1.3,0xc52c35);
-
   machine.position.set(p.x+((Math.floor(z/65)%2)?-13:13),-4,z);
   scene.add(machine);
   environment.push(machine);
  }
 
  const yardStart=4300,yardEnd=6560;
-
- environment.push(addBox(
-  scene,0,-7,(yardStart+yardEnd)/2,
-  100,.5,yardEnd-yardStart,0x596875
- ));
+ environment.push(addBox(scene,0,-7,(yardStart+yardEnd)/2,100,.5,yardEnd-yardStart,0x596875));
 
  for(let z=yardStart+20;z<yardEnd;z+=45){
   environment.push(addBox(scene,0,-6.72,z,70,.05,1.2,0xf5c400));
@@ -727,13 +640,9 @@ function buildBonusEnvironment(){
 
  const houseZ=7600;
  const house=new THREE.Group();
-
  addBox(house,0,3,0,20,13,16,0xe9e1d3);
 
- const roof=new THREE.Mesh(
-  new THREE.ConeGeometry(14,8,4),
-  mat(0x9c3038)
- );
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(14,8,4),mat(0x9c3038));
  roof.rotation.y=Math.PI/4;
  roof.position.y=13;
  house.add(roof);
@@ -742,7 +651,6 @@ function buildBonusEnvironment(){
  addBox(house,-5,5,8.2,3,3,.3,0x75bde8);
  addBox(house,5,5,8.2,3,3,.3,0x75bde8);
  addBox(house,6,15,-3,2,7,2,0x8d3c32);
-
  house.position.set(track(houseZ).x,-5,houseZ);
  scene.add(house);
  environment.push(house);
@@ -773,20 +681,12 @@ function buildTrack(){
   const before=track(Math.max(0,z-.2));
   const after=track(Math.min(total,z+.2));
 
-  const tangent=new THREE.Vector3(
-   after.x-before.x,after.y-before.y,after.z-before.z
-  ).normalize();
-
+  const tangent=new THREE.Vector3(after.x-before.x,after.y-before.y,after.z-before.z).normalize();
   let lateral=new THREE.Vector3(tangent.z,0,-tangent.x).normalize();
   if(lateral.length()<.1)lateral.set(1,0,0);
 
-  left.push(new THREE.Vector3(
-   p.x+lateral.x*1.05,p.y+.12,p.z+lateral.z*1.05
-  ));
-
-  right.push(new THREE.Vector3(
-   p.x-lateral.x*1.05,p.y+.12,p.z-lateral.z*1.05
-  ));
+  left.push(new THREE.Vector3(p.x+lateral.x*1.05,p.y+.12,p.z+lateral.z*1.05));
+  right.push(new THREE.Vector3(p.x-lateral.x*1.05,p.y+.12,p.z-lateral.z*1.05));
  }
 
  for(const points of [left,right]){
@@ -804,19 +704,11 @@ function buildTrack(){
   const p=track(z);
   const before=track(Math.max(0,z-.5));
   const after=track(Math.min(total,z+.5));
-
-  const tangent=new THREE.Vector3(
-   after.x-before.x,after.y-before.y,after.z-before.z
-  ).normalize();
-
+  const tangent=new THREE.Vector3(after.x-before.x,after.y-before.y,after.z-before.z).normalize();
   const lateral=new THREE.Vector3(tangent.z,0,-tangent.x).normalize();
   const normal=new THREE.Vector3().crossVectors(tangent,lateral).normalize();
 
-  const sleeper=new THREE.Mesh(
-   new THREE.BoxGeometry(3.1,.22,.65),
-   woodMat
-  );
-
+  const sleeper=new THREE.Mesh(new THREE.BoxGeometry(3.1,.22,.65),woodMat);
   const basis=new THREE.Matrix4().makeBasis(lateral,normal,tangent);
   sleeper.quaternion.setFromRotationMatrix(basis);
   sleeper.position.set(p.x,p.y-.30,p.z);
@@ -844,10 +736,7 @@ function buildCart(){
 
  for(const x of [-1.05,1.05]){
   for(const z of [-.75,.75]){
-   const wheel=new THREE.Mesh(
-    new THREE.CylinderGeometry(.38,.38,.2,16),
-    darkMat
-   );
+   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.2,16),darkMat);
    wheel.rotation.z=Math.PI/2;
    wheel.position.set(x,.35,z);
    cart.add(wheel);
@@ -864,7 +753,7 @@ function buildCart(){
 }
 
 /* =========================================
-   OBSTACLES, CAMIONS ET CADEAUX
+   OBSTACLES
 ========================================= */
 
 function addObstacle(z,index){
@@ -886,7 +775,7 @@ function addObstacle(z,index){
 
  group.position.set(p.x,p.y-.15,p.z);
  scene.add(group);
- obstacles.push({group,z,hit:false,type:"obstacle"});
+ obstacles.push({group,z,hit:false});
 }
 
 function addTruck(z,index){
@@ -898,10 +787,7 @@ function addTruck(z,index){
 
  for(const x of [-1.8,1.8]){
   for(const zz of [-1,1]){
-   const wheel=new THREE.Mesh(
-    new THREE.CylinderGeometry(.48,.48,.35,12),
-    darkMat
-   );
+   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.35,12),darkMat);
    wheel.rotation.z=Math.PI/2;
    wheel.position.set(x,.45,zz);
    group.add(wheel);
@@ -910,7 +796,8 @@ function addTruck(z,index){
 
  group.position.set(p.x,p.y-1,z);
  scene.add(group);
- bonusTrucks.push({group,z,phase:index*Math.PI*.8,hit:false,type:"truck"});
+
+ bonusTrucks.push({group,z,phase:index*Math.PI*.8,hit:false});
 }
 
 function addFallingToy(z,index){
@@ -928,8 +815,8 @@ function addFallingToy(z,index){
 
  const p=track(z);
  group.position.set(p.x+(index%2?3:-3),35,z);
- scene.add(group);
 
+ scene.add(group);
  bonusToys.push({group,z,landed:false,phase:index*.8});
 }
 
@@ -951,7 +838,7 @@ function buildStars(){
 }
 
 /* =========================================
-   CONSTRUCTION D'UN NIVEAU
+   CONSTRUCTION DES NIVEAUX
 ========================================= */
 
 function buildLevel(){
@@ -964,18 +851,13 @@ function buildLevel(){
   for(let i=0;i<9;i++)addTruck(4450+i*225,i);
   for(let i=0;i<7;i++)addFallingToy(4620+i*235,i);
 
-  let obstacleIndex=101;
-
-  for(const zone of bonusDecorZones){
-   const spacing=(zone.end-zone.start)/11;
-
-   for(let i=1;i<=10;i++){
-    addObstacle(zone.start+i*spacing,obstacleIndex++);
-   }
+  // Obstacles supplémentaires sur le parcours bonus.
+  for(let i=0;i<24;i++){
+   const z=250+i*310;
+   if(z<total-250)addObstacle(z,i+101);
   }
  }else{
   total=420+level*2;
-
   if(level===1)buildChristmasOutside();
   else buildToyShop();
  }
@@ -984,24 +866,30 @@ function buildLevel(){
  buildStars();
 
  if(level!==101){
-  const spacing=total/11;
-  for(let i=1;i<=10;i++)addObstacle(i*spacing,i+level);
+  const count=obstacleCount();
+  const spacing=obstacleSpacing();
+
+  for(let i=0;i<count;i++){
+   const z=45+i*spacing;
+   if(z<total-20)addObstacle(z,i+level);
+  }
  }
+
+ levelHud.textContent=level===101?"BONUS":level;
+ levelMax.textContent=level===101?"":" /100";
+
+ updateCart();
 
  const p=track(0);
  cameraOrbit=0;
  camera.position.set(p.x,p.y+5,-10);
  camera.lookAt(p.x,p.y+1,8);
 
- levelHud.textContent=level;
- levelMax.textContent=level===101?"/101":"/100";
-
  updateRegulatorButton();
- updateCart();
 }
 
 /* =========================================
-   PHYSIQUE ET CAMÉRA
+   PHYSIQUE
 ========================================= */
 
 function updateCart(){
@@ -1025,11 +913,9 @@ function jump(){
 
 function currentSpeedLimit(){
  let limit=maxSpeed();
-
  if(regulatorOn&&(level>=30||adminMode)){
   limit=Math.min(limit,REGULATOR_LIMIT);
  }
-
  return limit;
 }
 
@@ -1044,50 +930,18 @@ function updateRegulatorButton(){
   regulatorButton.disabled=true;
  }else{
   regulatorButton.disabled=false;
-  regulatorButton.textContent=regulatorOn
-   ?"🟢 RÉGULATEUR : ACTIVÉ"
-   :"⚪ RÉGULATEUR : DÉSACTIVÉ";
+  regulatorButton.textContent=regulatorOn?"🟢 RÉGULATEUR : ACTIVÉ":"⚪ RÉGULATEUR : DÉSACTIVÉ";
  }
 }
 
 function toggleRegulator(){
  if(level<30&&!adminMode)return;
-
  regulatorOn=!regulatorOn;
  if(regulatorOn)speed=Math.min(speed,REGULATOR_LIMIT);
  updateRegulatorButton();
 }
 
 regulatorButton.onclick=toggleRegulator;
-
-function updateCamera(){
- const p=track(progress);
- const ahead=track(Math.min(total,progress+5));
-
- const direction=new THREE.Vector3(
-  ahead.x-p.x,ahead.y-p.y,ahead.z-p.z
- ).normalize();
-
- const trackYaw=Math.atan2(direction.x,direction.z);
- const viewYaw=trackYaw+cameraOrbit;
-
- const target=new THREE.Vector3(
-  p.x-Math.sin(viewYaw)*CAMERA_DISTANCE,
-  p.y+5+jumpHeight*.35,
-  p.z-Math.cos(viewYaw)*CAMERA_DISTANCE
- );
-
- camera.position.lerp(target,.12);
- camera.lookAt(
-  p.x+direction.x*1.5,
-  p.y+1.2+jumpHeight*.3,
-  p.z+direction.z*1.5
- );
-}
-
-/* =========================================
-   MISE À JOUR DU JEU
-========================================= */
 
 function update(delta=1){
  if(!playing)return;
@@ -1117,7 +971,6 @@ function update(delta=1){
  for(const o of obstacles){
   if(!o.hit&&Math.abs(o.z-progress)<1.8){
    if(jumpHeight<1.15){
-    lastCollision=o;
     endLevel(false);
     return;
    }
@@ -1129,7 +982,6 @@ function update(delta=1){
   for(const truck of bonusTrucks){
    const p=track(truck.z);
    const lateral=Math.sin(performance.now()*.0012+truck.phase)*10;
-
    truck.group.position.x=p.x+lateral;
    truck.group.position.y=p.y-1;
 
@@ -1137,7 +989,6 @@ function update(delta=1){
     const cartP=track(progress);
 
     if(Math.abs(truck.group.position.x-cartP.x)<3.5&&jumpHeight<1.7){
-     lastCollision=truck;
      endLevel(false);
      return;
     }
@@ -1169,7 +1020,6 @@ function update(delta=1){
 
  if(level===101){
   const t=progress/total;
-
   if(t<.15)bonusStage="EXTÉRIEUR";
   else if(t<.34)bonusStage="MAGASIN DE JOUETS";
   else if(t<.54)bonusStage="FABRIQUE";
@@ -1186,7 +1036,36 @@ function update(delta=1){
 }
 
 /* =========================================
-   CINÉMATIQUE DE FIN DU BONUS
+   CAMÉRA
+========================================= */
+
+function updateCamera(){
+ const p=track(progress);
+ const ahead=track(Math.min(total,progress+5));
+
+ const direction=new THREE.Vector3(
+  ahead.x-p.x,ahead.y-p.y,ahead.z-p.z
+ ).normalize();
+
+ const trackYaw=Math.atan2(direction.x,direction.z);
+ const viewYaw=trackYaw+cameraOrbit;
+
+ const target=new THREE.Vector3(
+  p.x-Math.sin(viewYaw)*CAMERA_DISTANCE,
+  p.y+5+jumpHeight*.35,
+  p.z-Math.cos(viewYaw)*CAMERA_DISTANCE
+ );
+
+ camera.position.lerp(target,.12);
+ camera.lookAt(
+  p.x+direction.x*1.5,
+  p.y+1.2+jumpHeight*.3,
+  p.z+direction.z*1.5
+ );
+}
+
+/* =========================================
+   FIN DU NIVEAU BONUS
 ========================================= */
 
 function beginBonusEnding(){
@@ -1204,13 +1083,11 @@ function showFinalEnding(){
  bonusEnding=false;
  bonusUnlocked=true;
  continueLevel=101;
-
  totalStars+=starsCount;
  saveGame();
 
- openPopup();
-
- panel.innerHTML=`
+ screen.style.display="flex";
+ document.getElementById("panel").innerHTML=`
   <h1>🎄🏆 FÉLICITATIONS ! 🏆🎄</h1>
   <h2>Tu es arrivé chez toi !</h2>
   <p>Tu as terminé les 100 niveaux et le niveau bonus secret.</p>
@@ -1228,7 +1105,6 @@ function showFinalEnding(){
 
 function animateEnding(dt){
  endingTime+=dt;
-
  const p=track(total);
  const progressCinematic=Math.min(1,endingTime/5);
 
@@ -1240,29 +1116,59 @@ function animateEnding(dt){
 
  cart.rotation.y=Math.sin(endingTime*1.5)*.12;
 
- camera.position.lerp(new THREE.Vector3(
-  p.x+12,p.y+8,p.z-17+progressCinematic*3
- ),.025);
-
+ camera.position.lerp(
+  new THREE.Vector3(p.x+12,p.y+8,p.z-17+progressCinematic*3),
+  .025
+ );
  camera.lookAt(p.x,p.y+2,p.z+8);
 
  if(endingTime>6)showFinalEnding();
 }
 
 /* =========================================
-   SÉLECTION DES NIVEAUX
+   MENUS
 ========================================= */
+
+function showMenu(){
+ playing=false;
+ bonusEnding=false;
+ screen.style.display="flex";
+
+ document.getElementById("panel").innerHTML=`
+  <h1>🎄 Christmas Cart Ride</h1>
+  <h2>❄️ 100 niveaux à découvrir ❄️</h2>
+  <p>Un parcours de Noël, puis un immense magasin de jouets !</p>
+  <p>🏆 Niveau débloqué : ${adminMode?"100/100":unlocked+"/100"}</p>
+  <p>⭐ Étoiles : ${totalStars}</p>
+  ${adminMode?'<p style="color:#f5c400;font-weight:bold">🔐 MODE ADMIN ACTIVÉ</p>':""}
+  <button id="continue">JOUER</button>
+  <button id="showLevels">CHOISIR UN NIVEAU</button>
+  ${bonusUnlocked||adminMode?'<button id="bonusMenu">🎁 NIVEAU BONUS SECRET</button>':""}
+  ${adminMode?'<button id="logoutAdmin">🚪 DÉCONNEXION ADMIN</button>':'<button id="adminButton">🔐 COMPTE – ADMIN</button>'}
+  <p class="smallText">💾 Progression sauvegardée automatiquement sur cet appareil.</p>
+ `;
+
+ document.getElementById("continue").onclick=()=>startLevel(continueLevel);
+ document.getElementById("showLevels").onclick=showLevels;
+
+ if(bonusUnlocked||adminMode){
+  document.getElementById("bonusMenu").onclick=()=>startLevel(101);
+ }
+
+ if(adminMode){
+  document.getElementById("logoutAdmin").onclick=logoutAdmin;
+ }else{
+  document.getElementById("adminButton").onclick=showAdminLogin;
+ }
+}
 
 function showLevels(){
  playing=false;
- bonusEnding=false;
- openPopup();
+ screen.style.display="flex";
 
  let html=`
   <h1>🏆 Sélection des niveaux</h1>
-  <p>${adminMode
-   ?"Mode Admin : tous les niveaux sont débloqués."
-   :"Termine un niveau pour débloquer le suivant."}</p>
+  <p>${adminMode?"Mode Admin : tous les niveaux sont débloqués.":"Termine un niveau pour débloquer le suivant."}</p>
   <p>🎄 Niveau 1 : extérieur · 🧸 Niveaux 2 à 100 : magasin de jouets</p>
   <div id="levels">`;
 
@@ -1277,14 +1183,15 @@ function showLevels(){
    </button>`;
  }
 
- html+=`</div>`;
+ html+=</div>;
 
  if(bonusUnlocked||adminMode){
-  html+=`<button id="bonusLevel">🎁 NIVEAU BONUS SECRET</button>`;
+  html+=<button id="bonusLevel">🎁 NIVEAU BONUS SECRET</button>;
  }
 
- html+=`<button id="back">RETOUR</button>`;
- panel.innerHTML=html;
+ html+=<button id="back">RETOUR</button>;
+
+ document.getElementById("panel").innerHTML=html;
 
  document.querySelectorAll("[data-level]").forEach(button=>{
   button.onclick=()=>startLevel(Number(button.dataset.level));
@@ -1298,35 +1205,7 @@ function showLevels(){
 }
 
 /* =========================================
-   RÉSURRECTION ADMIN
-========================================= */
-
-function reviveAdmin(){
- if(!adminMode||!lastCollision)return;
-
- const collision=lastCollision;
- collision.hit=true;
-
- progress=Math.min(total-2,collision.z+3);
-
- speed=0;
- jumpHeight=0;
- jumpVelocity=0;
- jumpPressed=false;
- lastCollision=null;
-
- percent.textContent=Math.floor(progress/total*100);
-
- closePopup();
- playing=true;
-
- updateCart();
- updateCamera();
- updateSpeedDisplay();
-}
-
-/* =========================================
-   FIN ET DÉMARRAGE DES NIVEAUX
+   DÉMARRER / TERMINER UN NIVEAU
 ========================================= */
 
 function startLevel(n){
@@ -1336,28 +1215,19 @@ function startLevel(n){
 
  level=n;
  continueLevel=n;
-
  progress=0;
  speed=0;
  starsCount=0;
-
  jumpHeight=0;
  jumpVelocity=0;
- jumpPressed=false;
-
  cameraOrbit=0;
  regulatorOn=false;
  bonusEnding=false;
- lastCollision=null;
-
  playing=true;
 
  percent.textContent=0;
  starText.textContent=totalStars;
-
- closePopup();
- startButton.style.display="none";
- accountButton.style.display="none";
+ screen.style.display="none";
 
  buildLevel();
  saveGame();
@@ -1366,11 +1236,9 @@ function startLevel(n){
 
 function endLevel(won){
  playing=false;
- openPopup();
+ screen.style.display="flex";
 
  if(won){
-  lastCollision=null;
-
   if(!adminMode){
    unlocked=Math.max(unlocked,Math.min(100,level+1));
 
@@ -1387,13 +1255,11 @@ function endLevel(won){
 
   const final=level===100;
 
-  panel.innerHTML=`
+  document.getElementById("panel").innerHTML=`
    <h1>${final?"🏆 LES 100 NIVEAUX TERMINÉS !":"🎉 Niveau terminé !"}</h1>
    <h2>${final?"Le niveau bonus secret est débloqué !":"Niveau "+level+" réussi !"}</h2>
    <p>⭐ Étoiles récupérées : ${starsCount}</p>
-   <p>${final
-    ?"🎁 Un nouveau parcours secret t'attend !"
-    :"Niveau débloqué : "+(adminMode?"Tous les niveaux":unlocked)}</p>
+   <p>${final?"🎁 Un nouveau parcours secret t'attend !":"Niveau débloqué : "+(adminMode?"Tous les niveaux":unlocked)}</p>
    <button id="next">${final?"DÉCOUVRIR LE BONUS":"NIVEAU SUIVANT"}</button>
    <button id="levelsButton">CHOISIR UN NIVEAU</button>
    <button id="menuButton">MENU PRINCIPAL</button>
@@ -1402,7 +1268,6 @@ function endLevel(won){
   document.getElementById("next").onclick=()=>{
    startLevel(final?101:Math.min(100,level+1));
   };
-
   document.getElementById("levelsButton").onclick=showLevels;
   document.getElementById("menuButton").onclick=showMenu;
 
@@ -1412,38 +1277,20 @@ function endLevel(won){
    saveGame();
   }
 
-  panel.innerHTML=`
+  document.getElementById("panel").innerHTML=`
    <h1>💥 Oups !</h1>
-   <h2>${level===101
-    ?"Un camion ou un obstacle t'a bloqué le passage !"
-    :"Tu as rencontré un obstacle !"}</h2>
+   <h2>${level===101?"Un camion ou un obstacle t'a bloqué le passage !":"Tu as rencontré un obstacle !"}</h2>
    <p>Essaie de sauter au bon moment avec ESPACE.</p>
-   ${adminMode&&lastCollision
-    ?'<p style="color:#f5c400;font-weight:bold">🔐 Option Admin disponible : résurrection après la collision.</p><button id="reviveAdmin">✨ REVIVRE 3 MÈTRES APRÈS L'OBSTACLE</button>'
-    :""}
    <button id="retry">RÉESSAYER</button>
    <button id="levelsButton">NIVEAUX</button>
    <button id="menuButton">MENU PRINCIPAL</button>
   `;
-
-  if(adminMode&&lastCollision){
-   document.getElementById("reviveAdmin").onclick=reviveAdmin;
-  }
 
   document.getElementById("retry").onclick=()=>startLevel(level);
   document.getElementById("levelsButton").onclick=showLevels;
   document.getElementById("menuButton").onclick=showMenu;
  }
 }
-
-/* =========================================
-   BOUTONS PRINCIPAUX
-========================================= */
-
-startButton.onclick=()=>startLevel(continueLevel);
-accountButton.onclick=showAccount;
-
-document.getElementById("levelSelector").onclick=showLevels;
 
 /* =========================================
    COMMANDES CLAVIER
@@ -1461,8 +1308,13 @@ document.addEventListener("keydown",e=>{
   jumpPressed=true;
  }
 
- if((e.key==="r"||e.key==="R")&&playing)startLevel(level);
- if((e.key==="c"||e.key==="C")&&!e.repeat)toggleRegulator();
+ if((e.key==="r"||e.key==="R")&&playing){
+  startLevel(level);
+ }
+
+ if((e.key==="c"||e.key==="C")&&!e.repeat){
+  toggleRegulator();
+ }
 });
 
 document.addEventListener("keyup",e=>{
@@ -1484,12 +1336,13 @@ function mobileButton(id,key){
 
  button.addEventListener("pointerdown",e=>{
   e.preventDefault();
-
   if(key==="jump")jump();
   else keys[key]=true;
  });
 
- const release=()=>{keys[key]=false;};
+ const release=()=>{
+  keys[key]=false;
+ };
 
  button.addEventListener("pointerup",release);
  button.addEventListener("pointerleave",release);
@@ -1530,7 +1383,9 @@ function animate(now=performance.now()){
   }
  }
 
- if(bonusEnding)animateEnding(delta/60);
+ if(bonusEnding){
+  animateEnding(delta/60);
+ }
 
  renderer.render(scene,camera);
 }
@@ -1539,38 +1394,20 @@ function animate(now=performance.now()){
    REDIMENSIONNEMENT
 ========================================= */
 
-window.addEventListener("resize",()=>{
+addEventListener("resize",()=>{
  camera.aspect=innerWidth/innerHeight;
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
 
 /* =========================================
-   INITIALISATION CORRIGÉE
+   INITIALISATION
 ========================================= */
 
-// 1. Créer la charette.
-// 2. Construire immédiatement le parcours du niveau 1.
-// 3. Laisser le jeu en attente : aucune partie ne démarre toute seule.
-// 4. Afficher les boutons DÉMARRER et COMPTE par-dessus la carte.
-
 buildCart();
-
-level=1;
-total=420+level*2;
-progress=0;
-speed=0;
-playing=false;
-
-buildLevel();
-
 starText.textContent=totalStars;
-percent.textContent="0";
-
 showMenu();
 updateRegulatorButton();
-updateSpeedDisplay();
-
 animate();
 
 </script>
