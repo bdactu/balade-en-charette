@@ -4,37 +4,41 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Christmas Cart Ride - 100 niveaux</title>
+<title>Christmas Cart Ride - 100 niveaux + bonus</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;font-family:Arial,sans-serif;background:#07172b;color:white}
 canvas{display:block}
-#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:7px;pointer-events:none;z-index:2}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:7px;pointer-events:none;z-index:2;flex-wrap:wrap}
 .info{background:#102b46ef;border:1px solid #ffffff55;padding:10px 13px;border-radius:12px;font-weight:bold;font-size:13px}
 #help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#102b46ef;padding:11px 15px;border-radius:12px;text-align:center;font-size:13px;z-index:2}
+#speedPanel{position:fixed;right:12px;bottom:12px;z-index:3;background:#102b46ed;border:1px solid #ffffff66;border-radius:14px;padding:12px 14px;min-width:145px;text-align:center}
+#speedValue{font-size:25px;font-weight:bold;color:#f5c400}
+#speedLabel{font-size:11px;color:#dcecff}
+#regulatorButton{font-size:12px;padding:8px 10px;margin:7px 0 0;width:100%}
 #screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#061426dd;text-align:center;padding:15px;z-index:5;overflow:auto}
 #panel{width:min(650px,100%);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#17476c,#09233d);border:2px solid #ffffff77;border-radius:22px;padding:24px;box-shadow:0 15px 50px #0008}
 h1{font-size:clamp(27px,6vw,43px);margin:0 0 12px}
 button{border:0;border-radius:11px;background:#f5c400;color:#17283b;font-weight:bold;font-size:16px;padding:12px 19px;cursor:pointer;margin:5px}
 button:hover{filter:brightness(1.12)}
-button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
+button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed}
 #levels{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:18px 0}
 .level{padding:12px 3px;margin:0;font-size:14px}
 .level.done{background:#22a06b;color:white}
 .level.current{outline:3px solid white}
-#mobile{position:fixed;bottom:58px;left:0;right:0;display:none;justify-content:center;gap:12px;z-index:3}
+#mobile{position:fixed;bottom:80px;left:0;right:0;display:none;justify-content:center;gap:12px;z-index:3}
 #mobile button{width:65px;height:53px;padding:5px;font-size:22px}
-#accountButton{position:fixed;top:65px;right:12px;z-index:6;margin:0;padding:9px 13px;font-size:13px;border:1px solid #ffffff66;border-radius:10px}
-.accountInput{display:block;width:100%;margin:10px 0;padding:12px;border:1px solid #ffffff66;border-radius:9px;background:#07172b;color:white;font-size:15px}
-.accountMessage{min-height:24px;font-size:13px;overflow-wrap:anywhere}
-.accountSection{border-top:1px solid #ffffff44;margin-top:18px;padding-top:12px}
-.accountCode{letter-spacing:7px;text-align:center;font-size:23px;font-weight:bold}
+#mobile .cameraButton{font-size:17px}
+.smallText{font-size:13px;line-height:1.6;color:#e0edfa}
 @media(max-width:700px){
  #mobile{display:flex}
- #help{bottom:120px;font-size:11px;max-width:95%;line-height:1.5}
+ #help{bottom:145px;font-size:10px;max-width:95%;line-height:1.5}
+ #speedPanel{bottom:12px;right:10px;min-width:112px;padding:8px}
+ #speedValue{font-size:21px}
+ #speedLabel{font-size:10px}
+ #regulatorButton{font-size:10px;padding:7px}
  #levels{grid-template-columns:repeat(4,1fr)}
- .info{font-size:11px;padding:8px}
- #accountButton{top:62px;right:10px;font-size:11px;padding:8px 10px}
+ .info{font-size:10px;padding:7px}
 }
 </style>
 </head>
@@ -42,23 +46,29 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 
 <div id="hud">
  <div class="info">🎄 CHRISTMAS CART RIDE</div>
- <div class="info">🏆 NIVEAU <span id="levelHud">1</span>/100</div>
+ <div class="info">🏆 NIVEAU <span id="levelHud">1</span><span id="levelMax">/100</span></div>
  <div class="info">🚩 <span id="percent">0</span>%</div>
  <div class="info">⭐ <span id="stars">0</span></div>
 </div>
 
-<button id="accountButton">👤 COMPTE</button>
-<div id="help">↑ Accélérer · ↓ Freiner · ESPACE : sauter · R : recommencer · ← → : tourner la vue</div>
+<div id="help">↑ Accélérer · ↓ Freiner · ESPACE : sauter · R : recommencer · ← → : tourner la vue · C : Régulateur</div>
+
+<div id="speedPanel">
+ <div id="speedValue">0</div>
+ <div id="speedLabel">KM/H</div>
+ <button id="regulatorButton">🔒 RÉGULATEUR (NIVEAU 30)</button>
+</div>
 
 <div id="mobile">
  <button id="accelerate">▲</button>
  <button id="brake">▼</button>
  <button id="jump">⬆</button>
+ <button id="cameraLeft" class="cameraButton">↶</button>
+ <button id="cameraRight" class="cameraButton">↷</button>
 </div>
 
 <div id="screen"><div id="panel"></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/appwrite@29.4.0"></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
 </script>
@@ -66,581 +76,66 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 <script type="module">
 import * as THREE from "three";
 
-/* =========================
-   CONFIGURATION APPWRITE
-========================= */
+/* =========================================
+   SAUVEGARDE LOCALE - AUCUN COMPTE REQUIS
+========================================= */
 
-const APPWRITE_ENDPOINT="https://fra.cloud.appwrite.io/v1";
-const APPWRITE_PROJECT_ID="6b27885500098fbaf998";
-const APPWRITE_DATABASE_ID="6b27895800281b36529f";
-const APPWRITE_TABLE_ID="6b2789ba000fcf19ce5e";
+const SAVE_KEY="christmasCartRide_save_v2";
 
-const appwriteClient=new Appwrite.Client()
- .setEndpoint(APPWRITE_ENDPOINT)
- .setProject(APPWRITE_PROJECT_ID);
+let level=1;
+let unlocked=1;
+let continueLevel=1;
+let totalStars=0;
+let bonusUnlocked=false;
 
-const account=new Appwrite.Account(appwriteClient);
-const tablesDB=new Appwrite.TablesDB(appwriteClient);
-
-let currentUser=null;
-let cloudProgressReady=false;
-let cloudUnlocked=1;
-let cloudLastLevel=1;
-let cloudStars=0;
-let saveQueue=Promise.resolve();
-let authBusy=false;
-let sessionRestorePromise=Promise.resolve();
-
-let verificationUserId=null;
-let verificationPhrase=null;
-
-function rowPermissions(userId){
- return [
-  Appwrite.Permission.read(Appwrite.Role.user(userId)),
-  Appwrite.Permission.update(Appwrite.Role.user(userId))
- ];
-}
-
-function showAccountMessage(message,isError=false){
- const el=document.getElementById("accountMessage");
- if(!el)return;
- el.textContent=message;
- el.style.color=isError?"#ffaaaa":"#b9ffd7";
-}
-
-function friendlyError(error){
- if(error?.type==="user_session_already_exists"){
-  return "Une ancienne session est encore active. Réessaie de te connecter.";
- }
-
- if(error?.type==="user_invalid_credentials"){
-  return "Adresse e-mail ou mot de passe incorrect.";
- }
-
- if(error?.type==="user_invalid_token"){
-  return "Le code est incorrect ou a expiré. Demande un nouveau code.";
- }
-
- if(error?.type==="user_email_already_verified"){
-  return "Cette adresse e-mail est déjà vérifiée.";
- }
-
- if(error?.type==="general_rate_limit_exceeded"){
-  return "Trop de tentatives. Attends avant de recommencer.";
- }
-
- if(error?.code===401){
-  return "Erreur d'authentification Appwrite : "+
-   (error?.type||error?.message||"session non reconnue.");
- }
-
- if(error?.code===403){
-  return "Accès refusé. Vérifie les permissions de la table Progression.";
- }
-
- if(error?.code===404){
-  return "La ligne de progression n'existe pas encore.";
- }
-
- if(error?.code===409){
-  return "Ce compte existe déjà. Essaie de te connecter.";
- }
-
- return error?.message||"Une erreur inconnue est survenue.";
-}
-
-/* =========================
-   GESTION DES SESSIONS
-========================= */
-
-async function removeCurrentSession(){
- try{
-  await account.deleteSession({sessionId:"current"});
-  return true;
- }catch(error){
-  if(error?.code===401)return false;
-  throw error;
- }
-}
-
-async function prepareFreshSession(){
- try{
-  await account.get();
-
-  // Une session est encore active : on la ferme.
-  await removeCurrentSession();
-
- }catch(error){
-  if(error?.code!==401)throw error;
- }
-}
-
-async function loadCloudProgress(user){
- cloudProgressReady=false;
-
- try{
-  let row;
-
-  try{
-   row=await tablesDB.getRow({
-    databaseId:APPWRITE_DATABASE_ID,
-    tableId:APPWRITE_TABLE_ID,
-    rowId:user.$id
-   });
-  }catch(error){
-   if(error.code!==404)throw error;
-
-   row=await tablesDB.createRow({
-    databaseId:APPWRITE_DATABASE_ID,
-    tableId:APPWRITE_TABLE_ID,
-    rowId:user.$id,
-    data:{
-     userId:user.$id,
-     unlockedLevel:1,
-     lastLevel:1,
-     stars:0
-    },
-    permissions:rowPermissions(user.$id)
-   });
-  }
-
-  cloudUnlocked=Math.max(1,Math.min(100,Number(row.unlockedLevel)||1));
-  cloudLastLevel=Math.max(1,Math.min(100,Number(row.lastLevel)||1));
-  cloudStars=Math.max(0,Number(row.stars)||0);
-
-  unlocked=cloudUnlocked;
-  continueLevel=Math.min(cloudLastLevel,unlocked);
-  totalStars=cloudStars;
-  starsCount=0;
-
-  cloudProgressReady=true;
-  starText.textContent=totalStars;
-
-  return true;
-
- }catch(error){
-  console.error("Erreur de chargement Appwrite :",error);
-  cloudProgressReady=false;
-  throw error;
- }
-}
-
-function saveCloudProgress(){
- if(!currentUser||!cloudProgressReady)return Promise.resolve();
-
- cloudUnlocked=Math.max(cloudUnlocked,unlocked);
- cloudLastLevel=Math.max(1,Math.min(100,continueLevel));
- cloudStars=totalStars;
-
+function saveGame(){
  const data={
-  userId:currentUser.$id,
-  unlockedLevel:cloudUnlocked,
-  lastLevel:cloudLastLevel,
-  stars:cloudStars
+  version:2,
+  unlocked,
+  continueLevel,
+  totalStars,
+  bonusUnlocked
  };
 
- const userId=currentUser.$id;
-
- saveQueue=saveQueue.then(async()=>{
-  await tablesDB.updateRow({
-   databaseId:APPWRITE_DATABASE_ID,
-   tableId:APPWRITE_TABLE_ID,
-   rowId:userId,
-   data,
-   permissions:rowPermissions(userId)
-  });
- }).catch(error=>{
-  console.error("Erreur de sauvegarde :",error);
- });
-
- return saveQueue;
-}
-
-/* =========================
-   CONNEXION ET INSCRIPTION
-========================= */
-
-async function loginAccount(email,password){
- await sessionRestorePromise;
-
- email=email.trim();
-
- // Éviter de conserver une ancienne session Appwrite.
- await prepareFreshSession();
-
  try{
-  await account.createEmailPasswordSession({
-   email,
-   password
-  });
+  localStorage.setItem(SAVE_KEY,JSON.stringify(data));
  }catch(error){
-  if(error?.type!=="user_session_already_exists")throw error;
-
-  await removeCurrentSession();
-
-  await account.createEmailPasswordSession({
-   email,
-   password
-  });
+  console.warn("La sauvegarde locale est indisponible :",error);
  }
-
- currentUser=await account.get();
-
- await loadCloudProgress(currentUser);
-
- return currentUser;
 }
 
-async function createAccount(name,email,password){
- await sessionRestorePromise;
-
- await prepareFreshSession();
-
- await account.create({
-  userId:Appwrite.ID.unique(),
-  name,
-  email:email.trim(),
-  password
- });
-
+function loadGame(){
  try{
-  await account.createEmailPasswordSession({
-   email:email.trim(),
-   password
-  });
+  const raw=localStorage.getItem(SAVE_KEY);
+  if(!raw)return;
+
+  const data=JSON.parse(raw);
+  if(!data||typeof data!=="object")return;
+
+  unlocked=Math.max(1,Math.min(100,Number(data.unlocked)||1));
+  continueLevel=Math.max(1,Math.min(101,Number(data.continueLevel)||1));
+  totalStars=Math.max(0,Number(data.totalStars)||0);
+  bonusUnlocked=data.bonusUnlocked===true;
+
+  if(unlocked>=100&&data.bonusUnlocked===true){
+   bonusUnlocked=true;
+  }
  }catch(error){
-  if(error?.type!=="user_session_already_exists")throw error;
-
-  await removeCurrentSession();
-
-  await account.createEmailPasswordSession({
-   email:email.trim(),
-   password
-  });
- }
-
- currentUser=await account.get();
-
- await loadCloudProgress(currentUser);
-}
-
-async function logoutAccount(){
- await saveQueue;
-
- try{
-  await account.deleteSession({sessionId:"current"});
- }catch(error){
-  if(error?.code!==401)throw error;
- }
-
- currentUser=null;
- cloudProgressReady=false;
- cloudUnlocked=1;
- cloudLastLevel=1;
- cloudStars=0;
-
- verificationUserId=null;
- verificationPhrase=null;
-
- unlocked=1;
- continueLevel=1;
- totalStars=0;
- starsCount=0;
-
- starText.textContent=0;
-
- showMenu();
-}
-
-/* =========================
-   VÉRIFICATION DE L'EMAIL
-========================= */
-
-async function sendVerificationCode(){
- if(!currentUser){
-  throw new Error("Connecte-toi pour vérifier ton adresse e-mail.");
- }
-
- if(currentUser.emailVerification){
-  showAccountMessage("Ton adresse e-mail est déjà vérifiée.");
-  return;
- }
-
- const token=await account.createEmailVerificationOTP({phrase:true});
-
- verificationUserId=token.userId;
- verificationPhrase=token.phrase||null;
-
- showAccountScreen();
-
- const area=document.getElementById("verificationArea");
- if(area)area.style.display="block";
-
- const phraseText=document.getElementById("verificationPhrase");
-
- if(phraseText){
-  phraseText.textContent=verificationPhrase
-   ?"Phrase de sécurité : "+verificationPhrase
-   :"Un code à 6 chiffres vient d'être envoyé à ton adresse e-mail.";
- }
-
- showAccountMessage("Code envoyé ! Consulte ta boîte e-mail.");
-}
-
-async function confirmVerificationCode(){
- const code=document.getElementById("verificationCode")?.value.trim();
-
- if(!code||!/^\d{6}$/.test(code)){
-  showAccountMessage("Saisis le code à 6 chiffres reçu par e-mail.",true);
-  return;
- }
-
- if(!currentUser){
-  showAccountMessage("Reconnecte-toi avant de vérifier ton adresse.",true);
-  return;
- }
-
- if(!verificationUserId){
-  showAccountMessage("Demande d'abord un nouveau code de vérification.",true);
-  return;
- }
-
- const button=document.getElementById("verifyCodeButton");
- if(button)button.disabled=true;
-
- showAccountMessage("Vérification en cours…");
-
- try{
-  await account.updateEmailVerificationOTP({
-   userId:verificationUserId,
-   secret:code
-  });
-
-  currentUser=await account.get();
-
-  verificationUserId=null;
-  verificationPhrase=null;
-
-  showAccountScreen();
-  showAccountMessage("✅ Ton adresse e-mail est maintenant vérifiée !");
-
- }catch(error){
-  console.error("Erreur de vérification :",error);
-  showAccountMessage(friendlyError(error),true);
- }finally{
-  if(button)button.disabled=false;
+  console.warn("Sauvegarde illisible :",error);
  }
 }
 
-/* =========================
-   ÉCRAN DU COMPTE
-========================= */
+loadGame();
 
-function showAccountScreen(){
- playing=false;
- screen.style.display="flex";
-
- document.getElementById("panel").innerHTML=`
-  <h1>👤 Mon compte</h1>
-  <div id="accountMessage" class="accountMessage"></div>
-
-  <div id="accountForms">
-   <div class="accountSection">
-    <h2>🔐 Connexion</h2>
-    <input class="accountInput" id="loginEmail" type="email" placeholder="Adresse e-mail" autocomplete="email">
-    <input class="accountInput" id="loginPassword" type="password" placeholder="Mot de passe" autocomplete="current-password">
-    <button id="loginButton">SE CONNECTER</button>
-   </div>
-
-   <div class="accountSection">
-    <h2>✨ Créer un compte</h2>
-    <input class="accountInput" id="registerName" type="text" placeholder="Nom (facultatif)" autocomplete="name">
-    <input class="accountInput" id="registerEmail" type="email" placeholder="Adresse e-mail" autocomplete="email">
-    <input class="accountInput" id="registerPassword" type="password" placeholder="Mot de passe (8 caractères minimum)" autocomplete="new-password">
-    <button id="registerButton">CRÉER MON COMPTE</button>
-   </div>
-  </div>
-
-  <div id="connectedArea" style="display:none">
-   <h2>✅ Connecté</h2>
-   <p id="accountEmail"></p>
-   <p id="verificationStatus"></p>
-
-   <div id="verificationArea" class="accountSection" style="display:none">
-    <h3>📧 Vérifier mon adresse e-mail</h3>
-    <p>Un code à 6 chiffres est envoyé à ton adresse e-mail.</p>
-    <p id="verificationPhrase"></p>
-    <input class="accountInput accountCode" id="verificationCode" type="text" inputmode="numeric" maxlength="6" placeholder="000000">
-    <button id="verifyCodeButton">VÉRIFIER MON CODE</button>
-    <button id="sendCodeButton">ENVOYER UN NOUVEAU CODE</button>
-   </div>
-
-   <p>🏆 Niveau débloqué : <span id="accountUnlocked"></span>/100</p>
-   <p>⭐ Étoiles sauvegardées : <span id="accountStars"></span></p>
-   <button id="logoutButton">SE DÉCONNECTER</button>
-  </div>
-
-  <button id="accountBack">RETOUR AU JEU</button>
- `;
-
- document.getElementById("accountBack").onclick=showMenu;
-
- document.getElementById("loginButton").onclick=async()=>{
-  if(authBusy)return;
-  authBusy=true;
-
-  const button=document.getElementById("loginButton");
-  const email=document.getElementById("loginEmail").value.trim();
-  const password=document.getElementById("loginPassword").value;
-
-  if(!email||!password){
-   showAccountMessage("Remplis ton adresse e-mail et ton mot de passe.",true);
-   authBusy=false;
-   return;
-  }
-
-  button.disabled=true;
-  showAccountMessage("Connexion en cours…");
-
-  try{
-   await loginAccount(email,password);
-   showAccountScreen();
-  }catch(error){
-   console.error("Erreur de connexion :",error);
-   showAccountMessage(friendlyError(error),true);
-  }finally{
-   authBusy=false;
-   const currentButton=document.getElementById("loginButton");
-   if(currentButton)currentButton.disabled=false;
-  }
- };
-
- document.getElementById("registerButton").onclick=async()=>{
-  if(authBusy)return;
-  authBusy=true;
-
-  const button=document.getElementById("registerButton");
-  const name=document.getElementById("registerName").value.trim();
-  const email=document.getElementById("registerEmail").value.trim();
-  const password=document.getElementById("registerPassword").value;
-
-  if(!email||!password){
-   showAccountMessage("Renseigne ton adresse e-mail et ton mot de passe.",true);
-   authBusy=false;
-   return;
-  }
-
-  if(password.length<8){
-   showAccountMessage("Le mot de passe doit contenir au moins 8 caractères.",true);
-   authBusy=false;
-   return;
-  }
-
-  button.disabled=true;
-  showAccountMessage("Création du compte en cours…");
-
-  try{
-   await createAccount(name,email,password);
-   showAccountScreen();
-
-   if(currentUser&&!currentUser.emailVerification){
-    await sendVerificationCode();
-   }
-  }catch(error){
-   console.error("Erreur d'inscription :",error);
-   showAccountMessage(friendlyError(error),true);
-  }finally{
-   authBusy=false;
-   const currentButton=document.getElementById("registerButton");
-   if(currentButton)currentButton.disabled=false;
-  }
- };
-
- if(currentUser){
-  document.getElementById("accountForms").style.display="none";
-  document.getElementById("connectedArea").style.display="block";
-
-  document.getElementById("accountEmail").textContent=currentUser.email;
-  document.getElementById("accountUnlocked").textContent=unlocked;
-  document.getElementById("accountStars").textContent=totalStars;
-
-  const verified=!!currentUser.emailVerification;
-
-  document.getElementById("verificationStatus").textContent=
-   verified?"📧 Adresse e-mail vérifiée":"⚠️ Adresse e-mail non vérifiée";
-
-  if(!verified){
-   document.getElementById("verificationArea").style.display="block";
-
-   document.getElementById("verificationPhrase").textContent=
-    verificationPhrase
-     ?"Phrase de sécurité : "+verificationPhrase
-     :"Demande un code pour vérifier ton adresse e-mail.";
-
-   document.getElementById("sendCodeButton").onclick=async()=>{
-    const button=document.getElementById("sendCodeButton");
-    button.disabled=true;
-
-    try{
-     await sendVerificationCode();
-    }catch(error){
-     console.error(error);
-     showAccountMessage(friendlyError(error),true);
-    }finally{
-     const currentButton=document.getElementById("sendCodeButton");
-     if(currentButton)currentButton.disabled=false;
-    }
-   };
-
-   document.getElementById("verifyCodeButton").onclick=confirmVerificationCode;
-  }else{
-   showAccountMessage("Ta progression est synchronisée avec Appwrite.");
-  }
-
-  document.getElementById("logoutButton").onclick=async()=>{
-   if(authBusy)return;
-   authBusy=true;
-
-   const button=document.getElementById("logoutButton");
-   button.disabled=true;
-
-   try{
-    await logoutAccount();
-   }catch(error){
-    console.error("Erreur de déconnexion :",error);
-    showAccountMessage(friendlyError(error),true);
-   }finally{
-    authBusy=false;
-   }
-  };
- }
-}
-
-document.getElementById("accountButton").onclick=showAccountScreen;
-
-async function restoreSession(){
- try{
-  currentUser=await account.get();
-  await loadCloudProgress(currentUser);
- }catch(error){
-  currentUser=null;
-  cloudProgressReady=false;
-
-  if(error?.code!==401){
-   console.error("Restauration de session impossible :",error);
-  }
- }
-}
-
-/* =========================
-   CONFIGURATION GÉNÉRALE
-========================= */
+/* =========================================
+   SCÈNE THREE.JS
+========================================= */
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9bcce8);
 scene.fog=new THREE.Fog(0x9bcce8,45,190);
 
-const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,600);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,900);
 const renderer=new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth,innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -657,11 +152,8 @@ scene.add(sun);
 const mat=c=>new THREE.MeshStandardMaterial({color:c});
 const woodMat=mat(0x76513a);
 const railMat=new THREE.MeshStandardMaterial({
- color:0xd9e5ef,
- metalness:.45,
- roughness:.3,
- emissive:0x52677d,
- emissiveIntensity:.55
+ color:0xd9e5ef,metalness:.45,roughness:.3,
+ emissive:0x52677d,emissiveIntensity:.55
 });
 const redMat=mat(0xc52c35);
 const greenMat=mat(0x087849);
@@ -669,10 +161,6 @@ const goldMat=mat(0xf5c400);
 const darkMat=mat(0x202c38);
 const snowMat=mat(0xeaf7ff);
 
-let level=1;
-let unlocked=1;
-let continueLevel=1;
-let totalStars=0;
 let progress=0;
 let speed=0;
 let starsCount=0;
@@ -686,119 +174,54 @@ let obstacles=[];
 let stars=[];
 let environment=[];
 let trackGroup=null;
-let cart;
+let cart=null;
 
-// Angle supplémentaire de la caméra.
-// 0 = vue habituelle derrière la charette.
 let cameraOrbit=0;
 const CAMERA_ROTATION_SPEED=.035;
 const CAMERA_DISTANCE=9;
 
+let regulatorOn=false;
+const REGULATOR_LIMIT=.30;
+let bonusEnding=false;
+let endingTime=0;
+let bonusToys=[];
+let bonusTrucks=[];
+let bonusStage="";
+
 const levelHud=document.getElementById("levelHud");
+const levelMax=document.getElementById("levelMax");
 const percent=document.getElementById("percent");
 const starText=document.getElementById("stars");
 const screen=document.getElementById("screen");
+const speedValue=document.getElementById("speedValue");
+const regulatorButton=document.getElementById("regulatorButton");
 
-/* =========================
-   NIVEAUX ET DIFFICULTÉ
-========================= */
+/* =========================================
+   OUTILS
+========================================= */
 
-function difficulty(){
- return (level-1)/99;
+function addBox(parent,x,y,z,w,h,d,color){
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ parent.add(mesh);
+ return mesh;
 }
-
-function obstacleCount(){
- return Math.floor(5+level*.24);
-}
-
-function obstacleSpacing(){
- return 42-difficulty()*19;
-}
-
-function maxSpeed(){
- return .32+difficulty()*.12;
-}
-
-/* =========================
-   TRACÉ DES RAILS
-   VIRAGES ET LOOPINGS
-========================= */
-
-function track(z){
- const d=difficulty();
-
- let x=
-  Math.sin(z*(.012+d*.006))*(7+d*8)+
-  Math.sin(z*(.027+d*.012))*2+
-  Math.sin(z*.045+d)*1.3;
-
- let y=
-  3+
-  Math.sin(z*.009)*2.5+
-  Math.sin(z*.023)*.6+
-  Math.sin(z*.015)*d*1.3;
-
- const turn1=total*.19;
- const turn2=total*.55;
- const turn3=total*.82;
-
- x+=Math.sin((z-turn1)*.075)*3*
-   Math.exp(-Math.pow((z-turn1)/13,2));
-
- x+=Math.sin((z-turn2)*.065)*4*
-   Math.exp(-Math.pow((z-turn2)/16,2));
-
- x+=Math.sin((z-turn3)*.08)*3.5*
-   Math.exp(-Math.pow((z-turn3)/12,2));
-
- const loopCenters=[
-  total*.36,
-  total*.72
- ];
-
- const loopRadius=4.2+d*.7;
- const loopWidth=27;
-
- for(let i=0;i<loopCenters.length;i++){
-  const start=loopCenters[i]-loopWidth/2;
-  const end=loopCenters[i]+loopWidth/2;
-
-  if(z>=start&&z<=end){
-   const t=(z-start)/loopWidth;
-   const angle=t*Math.PI*2;
-   const fade=Math.sin(Math.PI*t);
-
-   x+=Math.sin(angle)*loopRadius*fade;
-   y+=loopRadius*(1-Math.cos(angle))*fade;
-  }
- }
-
- return {x,y,z};
-}
-
-/* =========================
-   NETTOYAGE DU PARCOURS
-========================= */
 
 function disposeObject(object){
  if(!object)return;
-
  object.traverse(child=>{
   if(child.geometry)child.geometry.dispose();
-
   if(child.material){
-   if(Array.isArray(child.material)){
-    child.material.forEach(m=>m.dispose());
-   }else{
-    child.material.dispose();
-   }
+   if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
+   else child.material.dispose();
   }
  });
 }
 
 function clearGroup(group){
  if(!group)return;
-
  while(group.children.length){
   const child=group.children[0];
   group.remove(child);
@@ -819,45 +242,144 @@ function clearLevel(){
  });
  environment=[];
 
- obstacles.forEach(obstacle=>{
-  scene.remove(obstacle.group);
-  disposeObject(obstacle.group);
+ obstacles.forEach(o=>{
+  scene.remove(o.group);
+  disposeObject(o.group);
  });
  obstacles=[];
 
- stars.forEach(star=>{
-  scene.remove(star.mesh);
-  disposeObject(star.mesh);
+ stars.forEach(s=>{
+  scene.remove(s.mesh);
+  disposeObject(s.mesh);
  });
  stars=[];
+
+ bonusToys=[];
+ bonusTrucks=[];
 }
 
-/* =========================
-   OBJETS DÉCORATIFS
-========================= */
+/* =========================================
+   TRACÉ DES NIVEAUX NORMAUX
+========================================= */
 
-function addBox(parent,x,y,z,w,h,d,color){
- const mesh=new THREE.Mesh(
-  new THREE.BoxGeometry(w,h,d),
-  mat(color)
- );
-
- mesh.position.set(x,y,z);
- mesh.castShadow=true;
- mesh.receiveShadow=true;
- parent.add(mesh);
-
- return mesh;
+function difficulty(){
+ return (Math.min(level,100)-1)/99;
 }
+
+function obstacleCount(){
+ return Math.floor(5+Math.min(level,100)*.24);
+}
+
+function obstacleSpacing(){
+ return 42-difficulty()*19;
+}
+
+function maxSpeed(){
+ return level===101?.42:.32+difficulty()*.12;
+}
+
+function smooth(a,b,t){
+ const v=THREE.MathUtils.clamp((t-a)/(b-a),0,1);
+ return v*v*(3-2*v);
+}
+
+/* =========================================
+   TRACÉ SPÉCIAL DU NIVEAU BONUS
+========================================= */
+
+function bonusTrack(z){
+ const t=THREE.MathUtils.clamp(z/total,0,1);
+
+ let x=0;
+ let y=4;
+
+ // Étape 1 : parcours extérieur.
+ if(t<.15){
+  const q=t/.15;
+  x=Math.sin(q*Math.PI*2)*5;
+  y=4+Math.sin(q*Math.PI*3)*1.3;
+ }
+ // Étape 2 : entrée dans le magasin.
+ else if(t<.34){
+  const q=(t-.15)/.19;
+  x=5+Math.sin(q*Math.PI)*3;
+  y=4+Math.sin(q*Math.PI*2)*.7;
+ }
+ // Étape 3 : fabrique du magasin.
+ else if(t<.54){
+  const q=(t-.34)/.20;
+  x=5-10*q+Math.sin(q*Math.PI*3)*2;
+  y=4+Math.sin(q*Math.PI*2)*1.2;
+ }
+ // Étape 4 : cour des camions.
+ else if(t<.82){
+  const q=(t-.54)/.28;
+  x=-5+Math.sin(q*Math.PI*3)*7;
+  y=4+Math.sin(q*Math.PI*2)*.9;
+ }
+ // Étape 5 : chemin vers la maison.
+ else{
+  const q=(t-.82)/.18;
+  x=2+Math.sin(q*Math.PI)*3;
+  y=4+Math.sin(q*Math.PI*2)*.5;
+ }
+
+ return {x,y,z};
+}
+
+function track(z){
+ if(level===101)return bonusTrack(z);
+
+ const d=difficulty();
+
+ let x=
+  Math.sin(z*(.012+d*.006))*(7+d*8)+
+  Math.sin(z*(.027+d*.012))*2+
+  Math.sin(z*.045+d)*1.3;
+
+ let y=
+  3+
+  Math.sin(z*.009)*2.5+
+  Math.sin(z*.023)*.6+
+  Math.sin(z*.015)*d*1.3;
+
+ const turn1=total*.19;
+ const turn2=total*.55;
+ const turn3=total*.82;
+
+ x+=Math.sin((z-turn1)*.075)*3*Math.exp(-Math.pow((z-turn1)/13,2));
+ x+=Math.sin((z-turn2)*.065)*4*Math.exp(-Math.pow((z-turn2)/16,2));
+ x+=Math.sin((z-turn3)*.08)*3.5*Math.exp(-Math.pow((z-turn3)/12,2));
+
+ const loopCenters=[total*.36,total*.72];
+ const loopRadius=4.2+d*.7;
+ const loopWidth=27;
+
+ for(const center of loopCenters){
+  const start=center-loopWidth/2;
+  const end=center+loopWidth/2;
+  if(z>=start&&z<=end){
+   const t=(z-start)/loopWidth;
+   const angle=t*Math.PI*2;
+   const fade=Math.sin(Math.PI*t);
+   x+=Math.sin(angle)*loopRadius*fade;
+   y+=loopRadius*(1-Math.cos(angle))*fade;
+  }
+ }
+
+ return {x,y,z};
+}
+
+/* =========================================
+   DÉCORS DE NOËL
+========================================= */
 
 function tree(x,y,z,size=1){
  const group=new THREE.Group();
 
  const trunk=new THREE.Mesh(
-  new THREE.CylinderGeometry(.15,.2,.7,8),
-  woodMat
+  new THREE.CylinderGeometry(.15,.2,.7,8),woodMat
  );
-
  trunk.position.y=.35;
  group.add(trunk);
 
@@ -866,16 +388,11 @@ function tree(x,y,z,size=1){
    new THREE.ConeGeometry(size*(.55-i*.09),size*.75,8),
    greenMat
   );
-
   cone.position.y=.8+i*.55;
   group.add(cone);
  }
 
- const star=new THREE.Mesh(
-  new THREE.SphereGeometry(.12,8,8),
-  goldMat
- );
-
+ const star=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),goldMat);
  star.position.y=size*2.15;
  group.add(star);
 
@@ -884,113 +401,28 @@ function tree(x,y,z,size=1){
  environment.push(group);
 }
 
-/* =========================
-   RAILS ET TRAVERSES
-========================= */
+function buildChristmasOutside(){
+ scene.background=new THREE.Color(0x9bcce8);
+ scene.fog=new THREE.Fog(0x9bcce8,45,190);
 
-function buildTrack(){
- trackGroup=new THREE.Group();
- scene.add(trackGroup);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),snowMat);
+ ground.rotation.x=-Math.PI/2;
+ ground.position.y=-8;
+ scene.add(ground);
+ environment.push(ground);
 
- const railPointsLeft=[];
- const railPointsRight=[];
-
- for(let z=0;z<=total;z+=.8){
+ for(let z=0;z<total;z+=12){
   const p=track(z);
-  const before=track(Math.max(0,z-.2));
-  const after=track(Math.min(total,z+.2));
-
-  const tangent=new THREE.Vector3(
-   after.x-before.x,
-   after.y-before.y,
-   after.z-before.z
-  ).normalize();
-
-  let lateral=new THREE.Vector3(
-   tangent.z,0,-tangent.x
-  ).normalize();
-
-  if(lateral.length()<.1)lateral.set(1,0,0);
-
-  railPointsLeft.push(new THREE.Vector3(
-   p.x+lateral.x*1.05,
-   p.y+.12+lateral.y*1.05,
-   p.z+lateral.z*1.05
-  ));
-
-  railPointsRight.push(new THREE.Vector3(
-   p.x-lateral.x*1.05,
-   p.y+.12-lateral.y*1.05,
-   p.z-lateral.z*1.05
-  ));
- }
-
- for(const points of [railPointsLeft,railPointsRight]){
-  const curve=new THREE.CatmullRomCurve3(points);
-
-  const geometry=new THREE.TubeGeometry(
-   curve,
-   Math.max(700,total*5),
-   .19,
-   12,
-   false
-  );
-
-  const rail=new THREE.Mesh(geometry,railMat);
-  rail.castShadow=true;
-  rail.receiveShadow=true;
-  trackGroup.add(rail);
- }
-
- for(let z=0;z<total;z+=2){
-  const p=track(z);
-  const before=track(Math.max(0,z-.5));
-  const after=track(Math.min(total,z+.5));
-
-  const tangent=new THREE.Vector3(
-   after.x-before.x,
-   after.y-before.y,
-   after.z-before.z
-  ).normalize();
-
-  const lateral=new THREE.Vector3(
-   tangent.z,0,-tangent.x
-  ).normalize();
-
-  const normal=new THREE.Vector3()
-   .crossVectors(tangent,lateral)
-   .normalize();
-
-  const sleeper=new THREE.Mesh(
-   new THREE.BoxGeometry(3.1,.22,.65),
-   woodMat
-  );
-
-  const basis=new THREE.Matrix4().makeBasis(
-   lateral,normal,tangent
-  );
-
-  sleeper.quaternion.setFromRotationMatrix(basis);
-  sleeper.position.set(p.x,p.y-.30,p.z);
-  sleeper.castShadow=true;
-  sleeper.receiveShadow=true;
-  trackGroup.add(sleeper);
+  tree(p.x-12,p.y-4,z,1.7);
+  tree(p.x+12,p.y-4,z,1.9);
  }
 }
-
-/* =========================
-   MAGASIN DE JOUETS
-========================= */
 
 function buildToyShop(){
  scene.background=new THREE.Color(0x452d50);
  scene.fog=new THREE.Fog(0x452d50,45,190);
 
- const floor=new THREE.Mesh(
-  new THREE.PlaneGeometry(180,total+100),
-  mat(0xb9a4a0)
- );
-
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(180,total+100),mat(0xb9a4a0));
  floor.rotation.x=-Math.PI/2;
  floor.position.set(0,-7,210);
  scene.add(floor);
@@ -1021,7 +453,6 @@ function buildToyShop(){
 
   for(const side of [-1,1]){
    const shelf=new THREE.Group();
-
    addBox(shelf,0,1.1,0,5,2.2,2,0x70472e);
    addBox(shelf,0,2.2,0,5.1,.15,2.1,0x3e2a23);
 
@@ -1030,7 +461,6 @@ function buildToyShop(){
      new THREE.BoxGeometry(.55,.55,.55),
      mat(colors[(i+Math.floor(z))%colors.length])
     );
-
     toy.position.set(-1.8+i*.9,1.5,0);
     shelf.add(toy);
    }
@@ -1048,102 +478,222 @@ function buildToyShop(){
  }
 }
 
-/* =========================
-   PARCOURS EXTÉRIEUR NOËL
-========================= */
+/* =========================================
+   ENVIRONNEMENT DU NIVEAU BONUS
+========================================= */
 
-function buildChristmasOutside(){
- scene.background=new THREE.Color(0x9bcce8);
- scene.fog=new THREE.Fog(0x9bcce8,45,190);
+function buildBonusEnvironment(){
+ scene.background=new THREE.Color(0x91c9e8);
+ scene.fog=new THREE.Fog(0x91c9e8,65,260);
 
- const ground=new THREE.Mesh(
-  new THREE.PlaneGeometry(500,500),
-  snowMat
- );
-
+ // Sol extérieur.
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),snowMat);
  ground.rotation.x=-Math.PI/2;
- ground.position.y=-8;
+ ground.position.set(0,-8,3500);
  scene.add(ground);
  environment.push(ground);
 
- for(let z=0;z<total;z+=12){
+ // Sapins du début et du chemin final.
+ for(let z=0;z<total;z+=35){
+  if(z>1200&&z<6500)continue;
   const p=track(z);
-  tree(p.x-12,p.y-4,z,1.7);
-  tree(p.x+12,p.y-4,z,1.9);
+  tree(p.x-17,-4,z,2);
+  tree(p.x+17,-4,z,2);
+ }
+
+ // Magasin de jouets : grande structure ouverte.
+ const shopStart=1200,shopEnd=2700;
+ const shopFloor=addBox(scene,0,-7,(shopStart+shopEnd)/2,80,.5,shopEnd-shopStart,0xb9a4a0);
+ environment.push(shopFloor);
+
+ for(const x of [-35,35]){
+  const wall=addBox(scene,x,6,(shopStart+shopEnd)/2,1,27,shopEnd-shopStart,0x8c5361);
+  environment.push(wall);
+ }
+ const shopRoof=addBox(scene,0,20,(shopStart+shopEnd)/2,72,1,shopEnd-shopStart,0x26374d);
+ environment.push(shopRoof);
+
+ for(let z=shopStart+25;z<shopEnd;z+=55){
+  const p=track(z);
+  for(const side of [-1,1]){
+   const shelf=new THREE.Group();
+   addBox(shelf,0,1,0,6,2,2,0x70472e);
+   addBox(shelf,0,2.1,0,6.1,.15,2.1,0x3e2a23);
+
+   for(let i=0;i<5;i++){
+    const toy=new THREE.Mesh(
+     new THREE.BoxGeometry(.6,.6,.6),
+     mat([0xc52c35,0x087849,0x3978bd,0xf5c400,0xb65acb][i])
+    );
+    toy.position.set(-2.2+i*1.1,1.45,0);
+    shelf.add(toy);
+   }
+   shelf.position.set(p.x+side*14,p.y-4,z);
+   scene.add(shelf);
+   environment.push(shelf);
+  }
+ }
+
+ // Fabrique : murs, poutres et machines.
+ const factoryStart=2700,factoryEnd=4300;
+ const factoryFloor=addBox(scene,0,-7,(factoryStart+factoryEnd)/2,90,.5,factoryEnd-factoryStart,0x68717d);
+ environment.push(factoryFloor);
+
+ for(const x of [-38,38]){
+  const wall=addBox(scene,x,7,(factoryStart+factoryEnd)/2,1,30,factoryEnd-factoryStart,0x45566c);
+  environment.push(wall);
+ }
+ const factoryRoof=addBox(scene,0,22,(factoryStart+factoryEnd)/2,78,1,factoryEnd-factoryStart,0x26374d);
+ environment.push(factoryRoof);
+
+ for(let z=factoryStart+35;z<factoryEnd;z+=65){
+  const p=track(z);
+  const machine=new THREE.Group();
+  addBox(machine,0,1,0,5,3,4,0x3978bd);
+  addBox(machine,0,2.8,0,4, .4,3.5,0xf5c400);
+  addBox(machine,0,3.8,0,1.3,1.5,1.3,0xc52c35);
+  machine.position.set(p.x+((Math.floor(z/65)%2)?-13:13),-4,z);
+  scene.add(machine);
+  environment.push(machine);
+ }
+
+ // Cour des camions : barrières et marquages.
+ const yardStart=4300,yardEnd=6560;
+ const yardFloor=addBox(scene,0,-7,(yardStart+yardEnd)/2,100,.5,yardEnd-yardStart,0x596875);
+ environment.push(yardFloor);
+
+ for(let z=yardStart+20;z<yardEnd;z+=45){
+  const stripe=addBox(scene,0,-6.72,z,70,.05,1.2,0xf5c400);
+  environment.push(stripe);
+ }
+
+ // Maison à l'arrivée.
+ const houseZ=7600;
+ const house=new THREE.Group();
+ addBox(house,0,3,0,20,13,16,0xe9e1d3);
+ const roof=new THREE.Mesh(
+  new THREE.ConeGeometry(14,8,4),
+  mat(0x9c3038)
+ );
+ roof.rotation.y=Math.PI/4;
+ roof.position.y=13;
+ house.add(roof);
+ addBox(house,0,2,8.1,3.2,5, .3,0x65402d);
+ addBox(house,-5,5,8.2,3,3,.3,0x75bde8);
+ addBox(house,5,5,8.2,3,3,.3,0x75bde8);
+ const chimney=addBox(house,6,15,-3,2,7,2,0x8d3c32);
+ house.add(chimney);
+ house.position.set(track(houseZ).x,-5,houseZ);
+ scene.add(house);
+ environment.push(house);
+
+ // Guirlandes près de la maison.
+ for(let i=0;i<9;i++){
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.35,10,10),mat([0xf5c400,0xc52c35,0x087849,0x3978bd][i%4]));
+  bulb.position.set(-8+i*2,11,houseZ+8.5);
+  scene.add(bulb);
+  environment.push(bulb);
  }
 }
 
-/* =========================
+/* =========================================
+   RAILS ET TRAVERSES
+========================================= */
+
+function buildTrack(){
+ trackGroup=new THREE.Group();
+ scene.add(trackGroup);
+
+ const left=[],right=[];
+
+ for(let z=0;z<=total;z+=1.2){
+  const p=track(z);
+  const before=track(Math.max(0,z-.2));
+  const after=track(Math.min(total,z+.2));
+
+  const tangent=new THREE.Vector3(after.x-before.x,after.y-before.y,after.z-before.z).normalize();
+  let lateral=new THREE.Vector3(tangent.z,0,-tangent.x).normalize();
+  if(lateral.length()<.1)lateral.set(1,0,0);
+
+  left.push(new THREE.Vector3(p.x+lateral.x*1.05,p.y+.12,p.z+lateral.z*1.05));
+  right.push(new THREE.Vector3(p.x-lateral.x*1.05,p.y+.12,p.z-lateral.z*1.05));
+ }
+
+ for(const points of [left,right]){
+  const curve=new THREE.CatmullRomCurve3(points);
+  const geometry=new THREE.TubeGeometry(curve,Math.max(900,total*2),.19,12,false);
+  const rail=new THREE.Mesh(geometry,railMat);
+  rail.castShadow=true;
+  rail.receiveShadow=true;
+  trackGroup.add(rail);
+ }
+
+ const step=level===101?4:2;
+ for(let z=0;z<total;z+=step){
+  const p=track(z);
+  const before=track(Math.max(0,z-.5));
+  const after=track(Math.min(total,z+.5));
+  const tangent=new THREE.Vector3(after.x-before.x,after.y-before.y,after.z-before.z).normalize();
+  const lateral=new THREE.Vector3(tangent.z,0,-tangent.x).normalize();
+  const normal=new THREE.Vector3().crossVectors(tangent,lateral).normalize();
+
+  const sleeper=new THREE.Mesh(new THREE.BoxGeometry(3.1,.22,.65),woodMat);
+  const basis=new THREE.Matrix4().makeBasis(lateral,normal,tangent);
+  sleeper.quaternion.setFromRotationMatrix(basis);
+  sleeper.position.set(p.x,p.y-.30,p.z);
+  sleeper.castShadow=true;
+  sleeper.receiveShadow=true;
+  trackGroup.add(sleeper);
+ }
+}
+
+/* =========================================
    CHARETTE
-========================= */
+========================================= */
 
 function buildCart(){
  cart=new THREE.Group();
  scene.add(cart);
 
- const body=new THREE.Mesh(
-  new THREE.BoxGeometry(2.1,.65,2.3),
-  redMat
- );
-
+ const body=new THREE.Mesh(new THREE.BoxGeometry(2.1,.65,2.3),redMat);
  body.position.y=.6;
  cart.add(body);
 
- const seat=new THREE.Mesh(
-  new THREE.BoxGeometry(1.5,.35,1.1),
-  woodMat
- );
-
+ const seat=new THREE.Mesh(new THREE.BoxGeometry(1.5,.35,1.1),woodMat);
  seat.position.set(0,1.05,.15);
  cart.add(seat);
 
  for(const x of [-1.05,1.05]){
   for(const z of [-.75,.75]){
-   const wheel=new THREE.Mesh(
-    new THREE.CylinderGeometry(.38,.38,.2,16),
-    darkMat
-   );
-
+   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.2,16),darkMat);
    wheel.rotation.z=Math.PI/2;
    wheel.position.set(x,.35,z);
    cart.add(wheel);
   }
  }
 
- const present=new THREE.Mesh(
-  new THREE.BoxGeometry(.65,.65,.65),
-  greenMat
- );
-
+ const present=new THREE.Mesh(new THREE.BoxGeometry(.65,.65,.65),greenMat);
  present.position.set(0,1.55,-.25);
  cart.add(present);
 
- const ribbon=new THREE.Mesh(
-  new THREE.BoxGeometry(.12,.68,.68),
-  goldMat
- );
-
+ const ribbon=new THREE.Mesh(new THREE.BoxGeometry(.12,.68,.68),goldMat);
  ribbon.position.copy(present.position);
  cart.add(ribbon);
 }
 
-/* =========================
-   OBSTACLES
-========================= */
+/* =========================================
+   OBSTACLES DES NIVEAUX NORMAUX
+========================================= */
 
 function addObstacle(z,index){
  const p=track(z);
  const group=new THREE.Group();
- const obstacleType=index%3;
+ const type=index%3;
 
- if(obstacleType===0){
+ if(type===0){
   addBox(group,0,.7,0,1.6,1.4,1.2,0xc52c35);
- }else if(obstacleType===1){
-  const ball=new THREE.Mesh(
-   new THREE.SphereGeometry(.75,16,16),
-   goldMat
-  );
-
+ }else if(type===1){
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(.75,16,16),goldMat);
   ball.position.y=1;
   group.add(ball);
  }else{
@@ -1152,72 +702,145 @@ function addObstacle(z,index){
 
  group.position.set(p.x,p.y-.15,p.z);
  scene.add(group);
+ obstacles.push({group,z,hit:false});
+}
 
- obstacles.push({
-  group,
-  z,
+/* =========================================
+   CAMIONS DU NIVEAU BONUS
+========================================= */
+
+function addTruck(z,index){
+ const p=track(z);
+ const group=new THREE.Group();
+
+ addBox(group,0,1,0,5,1.8,2.8,index%2?0xc52c35:0x3978bd);
+ addBox(group,0,2.25,-.2,2.3,.8,2.5,0xe4e9ef);
+
+ for(const x of [-1.8,1.8]){
+  for(const zz of [-1,1]){
+   const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.35,12),darkMat);
+   wheel.rotation.z=Math.PI/2;
+   wheel.position.set(x,.45,zz);
+   group.add(wheel);
+  }
+ }
+
+ group.position.set(p.x,p.y-1,z);
+ scene.add(group);
+
+ bonusTrucks.push({
+  group,z,
+  phase:index*Math.PI*.8,
   hit:false
  });
 }
 
-/* =========================
+/* =========================================
+   JOUETS QUI TOMBENT DU CIEL
+========================================= */
+
+function addFallingToy(z,index){
+ const colors=[0xc52c35,0x087849,0x3978bd,0xf5c400,0xb65acb,0xffffff,0xe87932];
+ const group=new THREE.Group();
+
+ const box=new THREE.Mesh(
+  new THREE.BoxGeometry(1.15,1.15,1.15),
+  mat(colors[index%colors.length])
+ );
+ group.add(box);
+
+ const ribbon=new THREE.Mesh(
+  new THREE.BoxGeometry(.16,1.2,1.2),
+  goldMat
+ );
+ group.add(ribbon);
+
+ const p=track(z);
+ group.position.set(p.x+(index%2?3:-3),35,z);
+
+ scene.add(group);
+ bonusToys.push({
+  group,z,
+  landed:false,
+  startY:35,
+  phase:index*.8
+ });
+}
+
+/* =========================================
    ÉTOILES
-========================= */
+========================================= */
 
 function buildStars(){
- for(let z=25;z<total;z+=28){
+ const spacing=level===101?700:28;
+ const start=level===101?180:25;
+
+ for(let z=start;z<total-20;z+=spacing){
   const p=track(z);
-
-  const star=new THREE.Mesh(
-   new THREE.OctahedronGeometry(.45),
-   goldMat
-  );
-
+  const star=new THREE.Mesh(new THREE.OctahedronGeometry(.45),goldMat);
   star.position.set(p.x,p.y+1.8,p.z);
   scene.add(star);
-
   stars.push({mesh:star,z,taken:false});
  }
 }
 
-/* =========================
-   CRÉATION DU NIVEAU
-========================= */
+/* =========================================
+   CONSTRUCTION DES NIVEAUX
+========================================= */
 
 function buildLevel(){
  clearLevel();
 
- total=420+level*2;
+ if(level===101){
+  total=8000;
+  buildBonusEnvironment();
 
- if(level===1){
-  buildChristmasOutside();
+  // Camions dans la cour, qui traversent les rails.
+  for(let i=0;i<9;i++){
+   addTruck(4450+i*225,i);
+  }
+
+  // Sept jouets tombent dans la cour.
+  for(let i=0;i<7;i++){
+   addFallingToy(4620+i*235,i);
+  }
+
  }else{
-  buildToyShop();
+  total=420+level*2;
+
+  if(level===1)buildChristmasOutside();
+  else buildToyShop();
  }
 
  buildTrack();
  buildStars();
 
- const count=obstacleCount();
- const spacing=obstacleSpacing();
+ if(level!==101){
+  const count=obstacleCount();
+  const spacing=obstacleSpacing();
 
- for(let i=0;i<count;i++){
-  const z=45+i*spacing;
-  if(z<total-20)addObstacle(z,i+level);
+  for(let i=0;i<count;i++){
+   const z=45+i*spacing;
+   if(z<total-20)addObstacle(z,i+level);
+  }
  }
 
- levelHud.textContent=level;
+ levelHud.textContent=level===101?"BONUS":level;
+ levelMax.textContent=level===101?"":" /100";
+
  updateCart();
 
  const p=track(0);
  cameraOrbit=0;
  camera.position.set(p.x,p.y+5,-10);
  camera.lookAt(p.x,p.y+1,8);
+
+ updateRegulatorButton();
 }
 
-/* =========================
-   PHYSIQUE ET JEU
-========================= */
+/* =========================================
+   PHYSIQUE
+========================================= */
 
 function updateCart(){
  const p=track(progress);
@@ -1228,7 +851,6 @@ function updateCart(){
  const dz=ahead.z-p.z;
 
  cart.position.set(p.x,p.y+jumpHeight,p.z);
-
  cart.rotation.order="YXZ";
  cart.rotation.y=Math.atan2(dx,dz);
  cart.rotation.x=-Math.atan2(dy,Math.hypot(dx,dz));
@@ -1236,25 +858,55 @@ function updateCart(){
 
 function jump(){
  if(!playing)return;
+ if(jumpHeight<=.01)jumpVelocity=.19;
+}
 
- if(jumpHeight<=.01){
-  jumpVelocity=.19;
+function currentSpeedLimit(){
+ let limit=maxSpeed();
+ if(regulatorOn&&level>=30)limit=Math.min(limit,REGULATOR_LIMIT);
+ return limit;
+}
+
+function updateSpeedDisplay(){
+ const kmh=Math.round(speed*150);
+ speedValue.textContent=kmh;
+ updateRegulatorButton();
+}
+
+function updateRegulatorButton(){
+ if(level<30){
+  regulatorButton.textContent="🔒 RÉGULATEUR (NIVEAU 30)";
+  regulatorButton.disabled=true;
+ }else{
+  regulatorButton.disabled=false;
+  regulatorButton.textContent=regulatorOn?"🟢 RÉGULATEUR : ACTIVÉ":"⚪ RÉGULATEUR : DÉSACTIVÉ";
  }
 }
 
-function update(){
+function toggleRegulator(){
+ if(level<30)return;
+ regulatorOn=!regulatorOn;
+ if(regulatorOn)speed=Math.min(speed,REGULATOR_LIMIT);
+ updateRegulatorButton();
+}
+
+regulatorButton.onclick=toggleRegulator;
+
+function update(delta=1){
  if(!playing)return;
 
- if(keys.ArrowUp||keys.w)speed+=.006;
- else speed-=.002;
+ const dt=Math.min(delta,2);
 
- if(keys.ArrowDown||keys.s)speed-=.008;
+ if(keys.ArrowUp||keys.w)speed+=.006*dt;
+ else speed-=.002*dt;
 
- speed=THREE.MathUtils.clamp(speed,0,maxSpeed());
+ if(keys.ArrowDown||keys.s)speed-=.008*dt;
+
+ speed=THREE.MathUtils.clamp(speed,0,currentSpeedLimit());
 
  if(jumpHeight>0||jumpVelocity>0){
-  jumpHeight+=jumpVelocity;
-  jumpVelocity-=.009;
+  jumpHeight+=jumpVelocity*dt;
+  jumpVelocity-=.009*dt;
 
   if(jumpHeight<0){
    jumpHeight=0;
@@ -1262,17 +914,49 @@ function update(){
   }
  }
 
- progress+=speed;
+ progress+=speed*dt;
  updateCart();
 
+ // Obstacles classiques.
  for(const o of obstacles){
   if(!o.hit&&Math.abs(o.z-progress)<1.8){
    if(jumpHeight<1.15){
     endLevel(false);
     return;
    }
-
    o.hit=true;
+  }
+ }
+
+ // Camions qui traversent les rails.
+ if(level===101){
+  for(const truck of bonusTrucks){
+   const p=track(truck.z);
+   const lateral=Math.sin(performance.now()*.0012+truck.phase)*10;
+   truck.group.position.x=p.x+lateral;
+   truck.group.position.y=p.y-1;
+
+   if(!truck.hit&&Math.abs(truck.z-progress)<3){
+    const cartP=track(progress);
+    if(Math.abs(truck.group.position.x-cartP.x)<3.5&&jumpHeight<1.7){
+     endLevel(false);
+     return;
+    }
+    truck.hit=true;
+   }
+  }
+
+  // Les sept jouets tombent du ciel.
+  for(const toy of bonusToys){
+   if(!toy.landed){
+    toy.group.position.y=Math.max(-3,toy.group.position.y-.12*dt);
+    toy.group.rotation.x+=.018*dt;
+    toy.group.rotation.y+=.025*dt;
+
+    if(toy.group.position.y<=-3){
+     toy.landed=true;
+    }
+   }
   }
  }
 
@@ -1281,36 +965,150 @@ function update(){
    s.taken=true;
    s.mesh.visible=false;
    starsCount++;
-   starText.textContent=starsCount;
+   starText.textContent=totalStars+starsCount;
   }
  }
 
  percent.textContent=Math.floor(progress/total*100);
+ updateSpeedDisplay();
+
+ if(level===101){
+  const t=progress/total;
+  if(t<.15)bonusStage="EXTÉRIEUR";
+  else if(t<.34)bonusStage="MAGASIN DE JOUETS";
+  else if(t<.54)bonusStage="FABRIQUE";
+  else if(t<.82)bonusStage="COUR DES CAMIONS";
+  else bonusStage="RETOUR À LA MAISON";
+ }
 
  if(progress>=total){
-  endLevel(true);
+  if(level===101)beginBonusEnding();
+  else endLevel(true);
  }
 }
 
-/* =========================
-   ÉCRANS
-========================= */
+/* =========================================
+   CAMÉRA ORIENTABLE
+========================================= */
+
+function updateCamera(){
+ const p=track(progress);
+ const ahead=track(Math.min(total,progress+5));
+
+ const direction=new THREE.Vector3(
+  ahead.x-p.x,ahead.y-p.y,ahead.z-p.z
+ ).normalize();
+
+ const trackYaw=Math.atan2(direction.x,direction.z);
+ const viewYaw=trackYaw+cameraOrbit;
+
+ const target=new THREE.Vector3(
+  p.x-Math.sin(viewYaw)*CAMERA_DISTANCE,
+  p.y+5+jumpHeight*.35,
+  p.z-Math.cos(viewYaw)*CAMERA_DISTANCE
+ );
+
+ camera.position.lerp(target,.12);
+ camera.lookAt(
+  p.x+direction.x*1.5,
+  p.y+1.2+jumpHeight*.3,
+  p.z+direction.z*1.5
+ );
+}
+
+/* =========================================
+   FIN CINÉMATIQUE DU JEU
+========================================= */
+
+function beginBonusEnding(){
+ playing=false;
+ bonusEnding=true;
+ endingTime=0;
+ speed=0;
+
+ // Placer la caméra face à la maison.
+ const p=track(total);
+ camera.position.set(p.x+13,p.y+10,p.z-23);
+ camera.lookAt(p.x,p.y+4,p.z+10);
+}
+
+function showFinalEnding(){
+ bonusEnding=false;
+ bonusUnlocked=true;
+ continueLevel=101;
+ totalStars+=starsCount;
+ saveGame();
+
+ screen.style.display="flex";
+ document.getElementById("panel").innerHTML=`
+  <h1>🎄🏆 FÉLICITATIONS ! 🏆🎄</h1>
+  <h2>Tu es arrivé chez toi !</h2>
+  <p>Tu as terminé les 100 niveaux et le niveau bonus secret.</p>
+  <p>🚚 Tu as traversé la cour des camions.</p>
+  <p>🎁 Tu as assisté à la chute des sept jouets.</p>
+  <p>⭐ Étoiles du niveau bonus : ${starsCount}</p>
+  <h2>🎉 FIN DU JEU ! 🎉</h2>
+  <button id="replayBonus">REJOUER LE BONUS</button>
+  <button id="mainMenu">MENU PRINCIPAL</button>
+ `;
+
+ document.getElementById("replayBonus").onclick=()=>startLevel(101);
+ document.getElementById("mainMenu").onclick=showMenu;
+}
+
+function animateEnding(dt){
+ endingTime+=dt;
+
+ const p=track(total);
+ const progressCinematic=Math.min(1,endingTime/5);
+
+ cart.position.set(
+  p.x,
+  p.y+Math.sin(endingTime*5)*.15,
+  p.z+progressCinematic*5
+ );
+
+ cart.rotation.y=Math.sin(endingTime*1.5)*.12;
+
+ camera.position.lerp(
+  new THREE.Vector3(p.x+12,p.y+8,p.z-17+progressCinematic*3),
+  .025
+ );
+ camera.lookAt(p.x,p.y+2,p.z+8);
+
+ if(endingTime>6){
+  showFinalEnding();
+ }
+}
+
+/* =========================================
+   MENUS
+========================================= */
 
 function showMenu(){
  playing=false;
+ bonusEnding=false;
  screen.style.display="flex";
 
  document.getElementById("panel").innerHTML=`
- <h1>🎄 Christmas Cart Ride</h1>
- <h2>❄️ 100 niveaux à découvrir ❄️</h2>
- <p>Un parcours de Noël, puis un immense magasin de jouets !</p>
- <p>🏆 Niveau débloqué : ${unlocked}/100</p>
- <button id="continue">JOUER</button>
- <button id="showLevels">CHOISIR UN NIVEAU</button>
+  <h1>🎄 Christmas Cart Ride</h1>
+  <h2>❄️ 100 niveaux à découvrir ❄️</h2>
+  <p>Un parcours de Noël, puis un immense magasin de jouets !</p>
+  <p>🏆 Niveau débloqué : ${unlocked}/100</p>
+  <p>⭐ Étoiles : ${totalStars}</p>
+  <button id="continue">JOUER</button>
+  <button id="showLevels">CHOISIR UN NIVEAU</button>
+  ${bonusUnlocked?'<button id="bonusMenu">🎁 NIVEAU BONUS SECRET</button>':""}
+  <p class="smallText">💾 Progression sauvegardée automatiquement sur cet appareil.</p>
  `;
 
  document.getElementById("continue").onclick=()=>startLevel(continueLevel);
+
  document.getElementById("showLevels").onclick=showLevels;
+
+ if(bonusUnlocked){
+  document.getElementById("bonusMenu").onclick=()=>startLevel(101);
+ }
 }
 
 function showLevels(){
@@ -1318,10 +1116,10 @@ function showLevels(){
  screen.style.display="flex";
 
  let html=`
- <h1>🏆 Sélection des niveaux</h1>
- <p>Termine un niveau pour débloquer le suivant.</p>
- <p>🎄 Niveau 1 : extérieur · 🧸 Niveaux 2 à 100 : magasin de jouets</p>
- <div id="levels">`;
+  <h1>🏆 Sélection des niveaux</h1>
+  <p>Termine un niveau pour débloquer le suivant.</p>
+  <p>🎄 Niveau 1 : extérieur · 🧸 Niveaux 2 à 100 : magasin de jouets</p>
+  <div id="levels">`;
 
  for(let i=1;i<=100;i++){
   const locked=i>unlocked;
@@ -1334,7 +1132,13 @@ function showLevels(){
    </button>`;
  }
 
- html+=`</div><button id="back">RETOUR</button>`;
+ html+=`</div>`;
+
+ if(bonusUnlocked){
+  html+=`<button id="bonusLevel">🎁 NIVEAU BONUS SECRET</button>`;
+ }
+
+ html+=`<button id="back">RETOUR</button>`;
 
  document.getElementById("panel").innerHTML=html;
 
@@ -1342,10 +1146,19 @@ function showLevels(){
   button.onclick=()=>startLevel(Number(button.dataset.level));
  });
 
+ if(bonusUnlocked){
+  document.getElementById("bonusLevel").onclick=()=>startLevel(101);
+ }
+
  document.getElementById("back").onclick=showMenu;
 }
 
+/* =========================================
+   DÉMARRER / TERMINER UN NIVEAU
+========================================= */
+
 function startLevel(n){
+ if(n===101&&!bonusUnlocked)return;
  level=n;
  continueLevel=n;
  progress=0;
@@ -1354,14 +1167,17 @@ function startLevel(n){
  jumpHeight=0;
  jumpVelocity=0;
  cameraOrbit=0;
+ regulatorOn=false;
+ bonusEnding=false;
  playing=true;
 
  percent.textContent=0;
- starText.textContent=0;
+ starText.textContent=totalStars;
  screen.style.display="none";
 
  buildLevel();
- saveCloudProgress();
+ saveGame();
+ updateSpeedDisplay();
 }
 
 function endLevel(won){
@@ -1370,34 +1186,40 @@ function endLevel(won){
 
  if(won){
   unlocked=Math.max(unlocked,Math.min(100,level+1));
-  continueLevel=Math.min(100,level+1);
+
+  if(level===100){
+   bonusUnlocked=true;
+   continueLevel=101;
+  }else{
+   continueLevel=Math.min(100,level+1);
+  }
+
   totalStars+=starsCount;
+  saveGame();
 
   const final=level===100;
 
   document.getElementById("panel").innerHTML=`
-   <h1>${final?"🏆 CHAMPION !":"🎉 Niveau terminé !"}</h1>
-   <h2>${final?"Tu as terminé les 100 niveaux !":"Niveau "+level+" réussi !"}</h2>
+   <h1>${final?"🏆 LES 100 NIVEAUX TERMINÉS !":"🎉 Niveau terminé !"}</h1>
+   <h2>${final?"Le niveau bonus secret est débloqué !":"Niveau "+level+" réussi !"}</h2>
    <p>⭐ Étoiles récupérées : ${starsCount}</p>
-   <p>${final?"Tu as terminé le jeu !":"Niveau débloqué : "+unlocked}</p>
-   <button id="next">${final?"REJOUER":"NIVEAU SUIVANT"}</button>
+   <p>${final?"🎁 Un nouveau parcours secret t'attend !":"Niveau débloqué : "+unlocked}</p>
+   <button id="next">${final?"DÉCOUVRIR LE BONUS":"NIVEAU SUIVANT"}</button>
    <button id="levelsButton">CHOISIR UN NIVEAU</button>
   `;
 
   document.getElementById("next").onclick=()=>{
-   startLevel(final?1:level+1);
+   startLevel(final?101:level+1);
   };
-
   document.getElementById("levelsButton").onclick=showLevels;
-
-  saveCloudProgress();
 
  }else{
   continueLevel=level;
+  saveGame();
 
   document.getElementById("panel").innerHTML=`
    <h1>💥 Oups !</h1>
-   <h2>Tu as rencontré un obstacle !</h2>
+   <h2>${level===101?"Un camion t'a bloqué le passage !":"Tu as rencontré un obstacle !"}</h2>
    <p>Essaie de sauter au bon moment avec ESPACE.</p>
    <button id="retry">RÉESSAYER</button>
    <button id="levelsButton">NIVEAUX</button>
@@ -1405,90 +1227,15 @@ function endLevel(won){
 
   document.getElementById("retry").onclick=()=>startLevel(level);
   document.getElementById("levelsButton").onclick=showLevels;
-
-  saveCloudProgress();
  }
 }
 
-/* =========================
-   CAMÉRA ORIENTABLE
-========================= */
-
-function updateCamera(){
- const p=track(progress);
- const ahead=track(Math.min(total,progress+5));
-
- const direction=new THREE.Vector3(
-  ahead.x-p.x,
-  ahead.y-p.y,
-  ahead.z-p.z
- ).normalize();
-
- // Orientation naturelle du parcours.
- const trackYaw=Math.atan2(direction.x,direction.z);
-
- // Ajout de l'angle contrôlé avec les flèches.
- const viewYaw=trackYaw+cameraOrbit;
-
- // Position orbitale autour de la charette.
- const target=new THREE.Vector3(
-  p.x-Math.sin(viewYaw)*CAMERA_DISTANCE,
-  p.y+5+jumpHeight*.35,
-  p.z-Math.cos(viewYaw)*CAMERA_DISTANCE
- );
-
- camera.position.lerp(target,.12);
-
- // La caméra regarde toujours la charette et le parcours.
- camera.lookAt(
-  p.x+direction.x*1.5,
-  p.y+1.2+jumpHeight*.3,
-  p.z+direction.z*1.5
- );
-}
-
-function animate(){
- requestAnimationFrame(animate);
-
- if(playing){
-  update();
-
-  if(playing){
-   // Rotation libre de la caméra.
-   if(keys.ArrowLeft){
-    cameraOrbit-=CAMERA_ROTATION_SPEED;
-   }
-
-   if(keys.ArrowRight){
-    cameraOrbit+=CAMERA_ROTATION_SPEED;
-   }
-
-   // Garder un angle raisonnable numériquement.
-   cameraOrbit=(cameraOrbit+Math.PI*2)%(Math.PI*2);
-
-   updateCamera();
-
-   stars.forEach(s=>{
-    if(s.mesh.visible)s.mesh.rotation.y+=.04;
-   });
-  }
- }
-
- renderer.render(scene,camera);
-}
-
-/* =========================
-   COMMANDES
-========================= */
+/* =========================================
+   COMMANDES CLAVIER
+========================================= */
 
 document.addEventListener("keydown",e=>{
- if([
-  "ArrowUp",
-  "ArrowDown",
-  "ArrowLeft",
-  "ArrowRight",
-  " "
- ].includes(e.key)){
+ if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"," "].includes(e.key)){
   e.preventDefault();
  }
 
@@ -1499,17 +1246,18 @@ document.addEventListener("keydown",e=>{
   jumpPressed=true;
  }
 
- if(e.key==="r"||e.key==="R"){
-  if(playing)startLevel(level);
+ if((e.key==="r"||e.key==="R")&&playing){
+  startLevel(level);
+ }
+
+ if((e.key==="c"||e.key==="C")&&!e.repeat){
+  toggleRegulator();
  }
 });
 
 document.addEventListener("keyup",e=>{
  keys[e.key]=false;
-
- if(e.code==="Space"){
-  jumpPressed=false;
- }
+ if(e.code==="Space")jumpPressed=false;
 });
 
 window.addEventListener("blur",()=>{
@@ -1517,32 +1265,72 @@ window.addEventListener("blur",()=>{
  jumpPressed=false;
 });
 
+/* =========================================
+   COMMANDES MOBILES
+========================================= */
+
 function mobileButton(id,key){
  const button=document.getElementById(id);
 
  button.addEventListener("pointerdown",e=>{
   e.preventDefault();
-
   if(key==="jump")jump();
   else keys[key]=true;
  });
 
- button.addEventListener("pointerup",()=>{
+ const release=()=>{
   keys[key]=false;
- });
+ };
 
- button.addEventListener("pointerleave",()=>{
-  keys[key]=false;
- });
-
- button.addEventListener("pointercancel",()=>{
-  keys[key]=false;
- });
+ button.addEventListener("pointerup",release);
+ button.addEventListener("pointerleave",release);
+ button.addEventListener("pointercancel",release);
 }
 
 mobileButton("accelerate","ArrowUp");
 mobileButton("brake","ArrowDown");
 mobileButton("jump","jump");
+mobileButton("cameraLeft","ArrowLeft");
+mobileButton("cameraRight","ArrowRight");
+
+/* =========================================
+   BOUCLE PRINCIPALE
+========================================= */
+
+let lastFrame=performance.now();
+
+function animate(now=performance.now()){
+ requestAnimationFrame(animate);
+
+ const delta=Math.min((now-lastFrame)/16.6667,2);
+ lastFrame=now;
+
+ if(playing){
+  update(delta);
+
+  if(playing){
+   if(keys.ArrowLeft)cameraOrbit-=CAMERA_ROTATION_SPEED*delta;
+   if(keys.ArrowRight)cameraOrbit+=CAMERA_ROTATION_SPEED*delta;
+
+   cameraOrbit=(cameraOrbit+Math.PI*2)%(Math.PI*2);
+   updateCamera();
+
+   stars.forEach(s=>{
+    if(s.mesh.visible)s.mesh.rotation.y+=.04*delta;
+   });
+  }
+ }
+
+ if(bonusEnding){
+  animateEnding(delta/60);
+ }
+
+ renderer.render(scene,camera);
+}
+
+/* =========================================
+   REDIMENSIONNEMENT
+========================================= */
 
 addEventListener("resize",()=>{
  camera.aspect=innerWidth/innerHeight;
@@ -1550,20 +1338,16 @@ addEventListener("resize",()=>{
  renderer.setSize(innerWidth,innerHeight);
 });
 
-/* =========================
-   DÉMARRAGE
-========================= */
+/* =========================================
+   INITIALISATION
+========================================= */
 
 buildCart();
+starText.textContent=totalStars;
 showMenu();
+updateRegulatorButton();
 animate();
 
-// La restauration est terminée avant toute nouvelle connexion.
-sessionRestorePromise=restoreSession().then(()=>{
- if(currentUser){
-  showMenu();
- }
-});
 </script>
 </body>
 </html>
