@@ -564,25 +564,71 @@ function buildTrack(){
  trackGroup=new THREE.Group();
  scene.add(trackGroup);
 
- for(let z=0;z<total;z+=2){
-  const p=track(z);
-  const n=track(z+2);
+ // Rails continus, plus épais et lumineux pour rester visibles
+ // aussi bien sur la neige que dans le magasin de jouets.
+ const railMaterial=new THREE.MeshStandardMaterial({
+  color:0xd9e5ef,
+  metalness:0.45,
+  roughness:0.3,
+  emissive:0x52677d,
+  emissiveIntensity:0.55
+ });
 
-  const sleeper=new THREE.Mesh(
-   new THREE.BoxGeometry(3.1,.22,.55),woodMat
+ // Les rails suivent la courbe exacte du parcours.
+ // Le décalage est calculé perpendiculairement à la voie,
+ // afin de conserver un écart régulier dans les virages.
+ for(const side of [-1,1]){
+  const points=[];
+
+  for(let z=0;z<=total;z+=2){
+   const p=track(z);
+   const before=track(Math.max(0,z-1));
+   const after=track(Math.min(total,z+1));
+
+   const dx=after.x-before.x;
+   const dz=after.z-before.z;
+   const length=Math.hypot(dx,dz)||1;
+   const normalX=dz/length;
+   const normalZ=-dx/length;
+
+   points.push(new THREE.Vector3(
+    p.x+normalX*side*1.05,
+    p.y+0.12,
+    p.z+normalZ*side*1.05
+   ));
+  }
+
+  const curve=new THREE.CatmullRomCurve3(points);
+  const geometry=new THREE.TubeGeometry(
+   curve,
+   Math.max(400,total*4),
+   0.19,
+   12,
+   false
   );
 
-  sleeper.position.set(p.x,p.y-.35,p.z);
-  sleeper.rotation.y=Math.atan2(n.x-p.x,2);
-  trackGroup.add(sleeper);
+  const rail=new THREE.Mesh(geometry,railMaterial);
+  rail.castShadow=true;
+  rail.receiveShadow=true;
+  trackGroup.add(rail);
+ }
 
-  for(const side of [-1,1]){
-   cylinderBetween(
-    new THREE.Vector3(p.x+side*.95,p.y,p.z),
-    new THREE.Vector3(n.x+side*.95,n.y,n.z),
-    .12,railMat
-   );
-  }
+ // Traverses en bois conservées sous les deux rails.
+ for(let z=0;z<total;z+=2){
+  const p=track(z);
+  const before=track(Math.max(0,z-1));
+  const after=track(Math.min(total,z+1));
+
+  const sleeper=new THREE.Mesh(
+   new THREE.BoxGeometry(3.1,0.22,0.65),
+   woodMat
+  );
+
+  sleeper.position.set(p.x,p.y-0.30,p.z);
+  sleeper.rotation.y=Math.atan2(after.x-before.x,after.z-before.z);
+  sleeper.castShadow=true;
+  sleeper.receiveShadow=true;
+  trackGroup.add(sleeper);
  }
 }
 
