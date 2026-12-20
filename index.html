@@ -79,7 +79,7 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed}
 import * as THREE from "three";
 
 /* =========================================
-   SAUVEGARDE ET MODE ADMIN
+   SAUVEGARDE LOCALE
 ========================================= */
 
 const SAVE_KEY="christmasCartRide_save_v2";
@@ -90,11 +90,19 @@ let continueLevel=1;
 let totalStars=0;
 let bonusUnlocked=false;
 
+/* =========================================
+   MODE ADMIN
+========================================= */
+
+// Adresse de connexion de l'administrateur.
+const ADMIN_EMAIL="pierrickpoitout@gmail.com";
+
+// Empreinte SHA-256 du mot de passe administrateur.
+// Le mot de passe n'est pas stocké en clair dans ce fichier.
+const ADMIN_PASSWORD_HASH="60b054c39091899fddfa2764e91e5017e9b62d9d6ccb94fbef872f8473eeb5f9";
+
 let adminMode=false;
 let adminOriginalProgress=null;
-
-const ADMIN_EMAIL="pierrickpoitout@gmail.com";
-const ADMIN_PASSWORD_HASH="60b054c39091899fddfa2764e91e5017e9b62d9d6ccb94fbef872f8473eeb5f9";
 
 async function hashPassword(value){
  const data=new TextEncoder().encode(value);
@@ -104,10 +112,111 @@ async function hashPassword(value){
   .join("");
 }
 
+function showAdminLogin(){
+ playing=false;
+ bonusEnding=false;
+ screen.style.display="flex";
+
+ document.getElementById("panel").innerHTML=`
+  <h1>🔐 Compte Administrateur</h1>
+  <p>Connexion réservée à l'administrateur de Christmas Cart Ride.</p>
+  <form id="adminForm">
+   <input class="adminInput" id="adminEmail" type="email"
+    placeholder="Adresse e-mail" autocomplete="username" required>
+   <input class="adminInput" id="adminPassword" type="password"
+    placeholder="Mot de passe" autocomplete="current-password" required>
+   <p class="adminMessage" id="adminMessage"></p>
+   <button id="adminSubmit" type="submit">SE CONNECTER</button>
+  </form>
+  <button id="adminBack">RETOUR AU MENU</button>
+ `;
+
+ document.getElementById("adminBack").onclick=showMenu;
+
+ document.getElementById("adminForm").onsubmit=async event=>{
+  event.preventDefault();
+
+  const button=document.getElementById("adminSubmit");
+  const message=document.getElementById("adminMessage");
+  const email=document.getElementById("adminEmail").value.trim().toLowerCase();
+  const password=document.getElementById("adminPassword").value;
+
+  button.disabled=true;
+  button.textContent="VÉRIFICATION...";
+
+  try{
+   const passwordHash=await hashPassword(password);
+
+   if(email===ADMIN_EMAIL.toLowerCase()&&passwordHash===ADMIN_PASSWORD_HASH){
+    loginAdmin();
+   }else{
+    message.textContent="❌ Adresse e-mail ou mot de passe incorrect.";
+    document.getElementById("adminPassword").value="";
+   }
+  }catch(error){
+   message.textContent="La vérification n'a pas pu être effectuée.";
+   console.error(error);
+  }finally{
+   button.disabled=false;
+   button.textContent="SE CONNECTER";
+  }
+ };
+}
+
+function loginAdmin(){
+ if(!adminMode){
+  adminOriginalProgress={
+   unlocked,
+   continueLevel,
+   totalStars,
+   bonusUnlocked
+  };
+ }
+
+ adminMode=true;
+
+ // Déblocage temporaire de tous les niveaux.
+ unlocked=100;
+ bonusUnlocked=true;
+ continueLevel=1;
+
+ regulatorOn=false;
+ showMenu();
+}
+
+function logoutAdmin(){
+ if(!adminMode)return;
+
+ adminMode=false;
+
+ if(adminOriginalProgress){
+  unlocked=adminOriginalProgress.unlocked;
+  continueLevel=adminOriginalProgress.continueLevel;
+  totalStars=adminOriginalProgress.totalStars;
+  bonusUnlocked=adminOriginalProgress.bonusUnlocked;
+ }
+
+ adminOriginalProgress=null;
+ regulatorOn=false;
+
+ showMenu();
+}
+
+/* =========================================
+   SAUVEGARDE
+========================================= */
+
 function saveGame(){
+ // Ne jamais écraser la progression normale en mode Admin.
  if(adminMode)return;
 
- const data={version:2,unlocked,continueLevel,totalStars,bonusUnlocked};
+ const data={
+  version:2,
+  unlocked,
+  continueLevel,
+  totalStars,
+  bonusUnlocked
+ };
 
  try{
   localStorage.setItem(SAVE_KEY,JSON.stringify(data));
@@ -203,97 +312,6 @@ const starText=document.getElementById("stars");
 const screen=document.getElementById("screen");
 const speedValue=document.getElementById("speedValue");
 const regulatorButton=document.getElementById("regulatorButton");
-
-/* =========================================
-   CONNEXION ADMIN
-========================================= */
-
-function showAdminLogin(){
- playing=false;
- bonusEnding=false;
- screen.style.display="flex";
-
- document.getElementById("panel").innerHTML=`
-  <h1>🔐 Compte Administrateur</h1>
-  <p>Connexion réservée à l'administrateur de Christmas Cart Ride.</p>
-  <form id="adminForm">
-   <input class="adminInput" id="adminEmail" type="email"
-    placeholder="Adresse e-mail" autocomplete="username" required>
-   <input class="adminInput" id="adminPassword" type="password"
-    placeholder="Mot de passe" autocomplete="current-password" required>
-   <p class="adminMessage" id="adminMessage"></p>
-   <button id="adminSubmit" type="submit">SE CONNECTER</button>
-  </form>
-  <button id="adminBack">RETOUR AU MENU</button>
- `;
-
- document.getElementById("adminBack").onclick=showMenu;
-
- document.getElementById("adminForm").onsubmit=async event=>{
-  event.preventDefault();
-
-  const button=document.getElementById("adminSubmit");
-  const message=document.getElementById("adminMessage");
-  const email=document.getElementById("adminEmail").value.trim().toLowerCase();
-  const password=document.getElementById("adminPassword").value;
-
-  button.disabled=true;
-  button.textContent="VÉRIFICATION...";
-
-  try{
-   const passwordHash=await hashPassword(password);
-
-   if(email===ADMIN_EMAIL.toLowerCase()&&passwordHash===ADMIN_PASSWORD_HASH){
-    loginAdmin();
-   }else{
-    message.textContent="❌ Adresse e-mail ou mot de passe incorrect.";
-    document.getElementById("adminPassword").value="";
-   }
-  }catch(error){
-   message.textContent="La vérification n'a pas pu être effectuée.";
-   console.error(error);
-  }finally{
-   button.disabled=false;
-   button.textContent="SE CONNECTER";
-  }
- };
-}
-
-function loginAdmin(){
- if(!adminMode){
-  adminOriginalProgress={
-   unlocked,
-   continueLevel,
-   totalStars,
-   bonusUnlocked
-  };
- }
-
- adminMode=true;
- unlocked=100;
- bonusUnlocked=true;
- continueLevel=1;
- regulatorOn=false;
-
- showMenu();
-}
-
-function logoutAdmin(){
- if(!adminMode)return;
-
- adminMode=false;
-
- if(adminOriginalProgress){
-  unlocked=adminOriginalProgress.unlocked;
-  continueLevel=adminOriginalProgress.continueLevel;
-  totalStars=adminOriginalProgress.totalStars;
-  bonusUnlocked=adminOriginalProgress.bonusUnlocked;
- }
-
- adminOriginalProgress=null;
- regulatorOn=false;
- showMenu();
-}
 
 /* =========================================
    OUTILS
@@ -768,7 +786,7 @@ function buildCart(){
 }
 
 /* =========================================
-   OBSTACLES
+   OBSTACLES DES NIVEAUX NORMAUX
 ========================================= */
 
 function addObstacle(z,index){
@@ -791,6 +809,10 @@ function addObstacle(z,index){
  obstacles.push({group,z,hit:false});
 }
 
+/* =========================================
+   CAMIONS DU NIVEAU BONUS
+========================================= */
+
 function addTruck(z,index){
  const p=track(z);
  const group=new THREE.Group();
@@ -809,8 +831,13 @@ function addTruck(z,index){
 
  group.position.set(p.x,p.y-1,z);
  scene.add(group);
+
  bonusTrucks.push({group,z,phase:index*Math.PI*.8,hit:false});
 }
+
+/* =========================================
+   JOUETS QUI TOMBENT DU CIEL
+========================================= */
 
 function addFallingToy(z,index){
  const colors=[0xc52c35,0x087849,0x3978bd,0xf5c400,0xb65acb,0xffffff,0xe87932];
@@ -827,6 +854,7 @@ function addFallingToy(z,index){
 
  const p=track(z);
  group.position.set(p.x+(index%2?3:-3),35,z);
+
  scene.add(group);
  bonusToys.push({group,z,landed:false,startY:35,phase:index*.8});
 }
@@ -845,7 +873,6 @@ function buildStars(){
   star.position.set(p.x,p.y+1.8,p.z);
   scene.add(star);
   stars.push({mesh:star,z,taken:false});
- }
 }
 
 /* =========================================
@@ -925,7 +952,8 @@ function currentSpeedLimit(){
 }
 
 function updateSpeedDisplay(){
- speedValue.textContent=Math.round(speed*150);
+ const kmh=Math.round(speed*150);
+ speedValue.textContent=kmh;
  updateRegulatorButton();
 }
 
@@ -935,9 +963,7 @@ function updateRegulatorButton(){
   regulatorButton.disabled=true;
  }else{
   regulatorButton.disabled=false;
-  regulatorButton.textContent=regulatorOn
-   ?"🟢 RÉGULATEUR : ACTIVÉ"
-   :"⚪ RÉGULATEUR : DÉSACTIVÉ";
+  regulatorButton.textContent=regulatorOn?"🟢 RÉGULATEUR : ACTIVÉ":"⚪ RÉGULATEUR : DÉSACTIVÉ";
  }
 }
 
@@ -1071,7 +1097,7 @@ function updateCamera(){
 }
 
 /* =========================================
-   FIN CINÉMATIQUE
+   FIN CINÉMATIQUE DU JEU
 ========================================= */
 
 function beginBonusEnding(){
