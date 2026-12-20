@@ -81,10 +81,8 @@ import * as THREE from "three";
    CONFIGURATION ADMIN
 ========================================= */
 
-// Remplace cette valeur par un mot de passe réservé au jeu.
-// Attention : un mot de passe dans un fichier public est visible.
 const ADMIN_EMAIL="pierrickpoitout@gmail.com";
-const ADMIN_PASSWORD="balade-en-charette";
+const ADMIN_PASSWORD="CHANGE-ME";
 
 let adminMode=false;
 let adminOriginalProgress=null;
@@ -382,7 +380,7 @@ function obstacleSpacing(){
 }
 
 function maxSpeed(){
- return level===101?.42:.32+difficulty()*.12;
+ return level===101 ? 0.42 : 0.32+difficulty()*0.12;
 }
 
 function smooth(a,b,t){
@@ -391,12 +389,26 @@ function smooth(a,b,t){
 }
 
 /* =========================================
-   BOSSES VERTICALES
+   NOUVELLE BOSSE AU DÉPART
 ========================================= */
 
-// Dix bosses progressives dans chaque zone.
-// Elles sont réparties régulièrement et sans cassure
-// brutale dans la hauteur du parcours.
+// Une bosse verticale centrée à 10 mètres.
+// La forme en cosinus crée une montée et une descente douces.
+
+function startingBump(z){
+ const center=10;
+ const radius=5;
+ const distance=Math.abs(z-center);
+
+ if(distance>=radius)return 0;
+
+ const q=distance/radius;
+ return 4.8*(0.5+0.5*Math.cos(Math.PI*q));
+}
+
+/* =========================================
+   BOSSES VERTICALES
+========================================= */
 
 function verticalFeatures(z,start,end,count=10,height=4.8){
  const length=end-start;
@@ -418,8 +430,6 @@ function verticalFeatures(z,start,end,count=10,height=4.8){
 
  return result;
 }
-
-// Les cinq décors du niveau bonus.
 
 const bonusDecorZones=[
  {start:0,end:1200,name:"EXTÉRIEUR"},
@@ -448,10 +458,12 @@ function bonusTrack(z){
 
  x+=Math.sin(t*Math.PI*6)*5;
 
- // Dix bosses dans chacun des cinq décors.
  for(const zone of bonusDecorZones){
   y+=verticalFeatures(z,zone.start,zone.end,10,4.8);
  }
+
+ // Bosse supplémentaire à 10 mètres du départ.
+ y+=startingBump(z);
 
  return {x,y,z};
 }
@@ -490,6 +502,9 @@ function track(z){
  }
 
  y+=verticalFeatures(z,0,total,10,4.8);
+
+ // Bosse supplémentaire à 10 mètres du départ.
+ y+=startingBump(z);
 
  return {x,y,z};
 }
@@ -643,8 +658,6 @@ function buildBonusEnvironment(){
  scene.add(ground);
  environment.push(ground);
 
- // Extérieur et retour à la maison.
-
  for(let z=0;z<total;z+=35){
   if(z>1200&&z<6500)continue;
 
@@ -652,8 +665,6 @@ function buildBonusEnvironment(){
   tree(p.x-17,-4,z,2);
   tree(p.x+17,-4,z,2);
  }
-
- // Magasin de jouets.
 
  const shopStart=1200;
  const shopEnd=2700;
@@ -712,8 +723,6 @@ function buildBonusEnvironment(){
   }
  }
 
- // Fabrique de jouets.
-
  const factoryStart=2700;
  const factoryEnd=4300;
 
@@ -758,8 +767,6 @@ function buildBonusEnvironment(){
   environment.push(machine);
  }
 
- // Cour des camions.
-
  const yardStart=4300;
  const yardEnd=6560;
 
@@ -775,8 +782,6 @@ function buildBonusEnvironment(){
    addBox(scene,0,-6.72,z,70,.05,1.2,0xf5c400)
   );
  }
-
- // Maison de fin du parcours.
 
  const houseZ=7600;
  const house=new THREE.Group();
@@ -1128,17 +1133,14 @@ function buildLevel(){
 
   buildBonusEnvironment();
 
-  // Camions dans la cour.
   for(let i=0;i<9;i++){
    addTruck(4450+i*225,i);
   }
 
-  // Sept jouets qui tombent.
   for(let i=0;i<7;i++){
    addFallingToy(4620+i*235,i);
   }
 
-  // Dix obstacles dans chacun des cinq décors.
   let obstacleIndex=101;
 
   for(const zone of bonusDecorZones){
@@ -1166,7 +1168,6 @@ function buildLevel(){
  buildStars();
 
  if(level!==101){
-  // Dix obstacles dans chaque niveau normal.
   const spacing=total/11;
 
   for(let i=1;i<=10;i++){
@@ -1294,7 +1295,6 @@ function update(delta=1){
  progress+=speed*dt;
  updateCart();
 
- // Obstacles classiques.
  for(const o of obstacles){
   if(!o.hit&&Math.abs(o.z-progress)<1.8){
    if(jumpHeight<1.15){
@@ -1309,7 +1309,6 @@ function update(delta=1){
 
  if(level===101){
 
-  // Déplacement latéral des camions.
   for(const truck of bonusTrucks){
    const p=track(truck.z);
 
@@ -1335,7 +1334,6 @@ function update(delta=1){
    }
   }
 
-  // Chute des jouets.
   for(const toy of bonusToys){
    if(!toy.landed){
     toy.group.position.y=Math.max(
@@ -1353,7 +1351,6 @@ function update(delta=1){
   }
  }
 
- // Récupération des étoiles.
  for(const s of stars){
   if(!s.taken&&Math.abs(s.z-progress)<2){
    s.taken=true;
@@ -1603,10 +1600,6 @@ function showLevels(){
 /* =========================================
    RÉSURRECTION ADMIN
 ========================================= */
-
-// Reprend la partie trois mètres après l'obstacle.
-// L'obstacle est marqué comme franchi pour éviter
-// une collision immédiate au redémarrage.
 
 function reviveAdmin(){
  if(!adminMode||!lastCollision)return;
