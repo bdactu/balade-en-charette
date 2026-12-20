@@ -81,10 +81,10 @@ import * as THREE from "three";
    CONFIGURATION ADMIN
 ========================================= */
 
-// Modifie ces deux valeurs pour choisir tes identifiants.
-// Attention : ces valeurs seront visibles dans le code public du site.
-const ADMIN_EMAIL="pierrickpoitout@gmail.com";
-const ADMIN_PASSWORD="balade-en-charette";
+// Remplace ces deux valeurs avant publication.
+// Attention : les identifiants restent visibles dans le code public.
+const ADMIN_EMAIL="ton-email-admin@example.com";
+const ADMIN_PASSWORD="REMPLACE_PAR_UN_MOT_DE_PASSE_UNIQUE";
 
 let adminMode=false;
 let adminOriginalProgress=null;
@@ -364,23 +364,69 @@ function smooth(a,b,t){
 }
 
 /* =========================================
-   PARCOURS BONUS : VIRAGES ET LOOPINGS
+   BOSSES VERTICALES DU NIVEAU BONUS
 ========================================= */
 
 function bonusTrack(z){
  const t=THREE.MathUtils.clamp(z/total,0,1);
 
- // Plusieurs virages successifs sur toute la longueur.
+ // Virages successifs sur toute la longueur.
  let x=
   Math.sin(t*Math.PI*10)*10+
   Math.sin(t*Math.PI*19)*4+
   Math.sin(t*Math.PI*31)*1.8;
 
- // Deux loopings verticaux et des bosses.
+ // Hauteur de base du parcours.
  let y=4+
   Math.sin(t*Math.PI*8)*1.5+
   Math.sin(t*Math.PI*18)*.8;
 
+ /*
+   Les cinq parties du niveau 101 :
+   1. Extérieur
+   2. Magasin de jouets
+   3. Fabrique
+   4. Cour des camions
+   5. Retour à la maison
+
+   Dix bosses verticales sont créées dans chacune.
+   Total : 50 bosses.
+ */
+ const sections=[
+  [0,.15],
+  [.15,.34],
+  [.34,.54],
+  [.54,.82],
+  [.82,1]
+ ];
+
+ for(let sectionIndex=0;sectionIndex<sections.length;sectionIndex++){
+  const start=sections[sectionIndex][0];
+  const end=sections[sectionIndex][1];
+  const sectionLength=end-start;
+
+  for(let i=0;i<10;i++){
+   // Position de chaque bosse dans sa partie.
+   const center=start+(i+.5)*(sectionLength/10);
+
+   // Largeur de la bosse.
+   const width=sectionLength/10*.24;
+
+   const distance=(t-center)/width;
+
+   if(Math.abs(distance)<2.5){
+    // Courbe douce : la bosse monte puis redescend.
+    const influence=Math.exp(-distance*distance*1.35);
+
+    // Hauteurs variées pour rendre le parcours moins régulier.
+    const height=1.7+(i%4)*.42+(sectionIndex%2)*.25;
+
+    y+=height*influence;
+   }
+  }
+ }
+
+ // Deux grands loopings verticaux.
  const loop1=.25;
  const loop2=.67;
  const loopWidth=.075;
@@ -393,12 +439,13 @@ function bonusTrack(z){
    const q=(t-start)/loopWidth;
    const angle=q*Math.PI*2;
    const fade=Math.sin(Math.PI*q);
+
    y+=5.5*(1-Math.cos(angle))*fade;
    x+=Math.sin(angle)*2.5*fade;
   }
  }
 
- // Grandes courbes supplémentaires dans la cour des camions.
+ // Courbes supplémentaires dans la cour des camions.
  x+=Math.sin(t*Math.PI*6)*5;
 
  return {x,y,z};
@@ -426,6 +473,7 @@ function track(z){
  for(let i=0;i<turnCenters.length;i++){
   const center=turnCenters[i];
   const strength=3.5+(i%2)*2;
+
   x+=Math.sin((z-center)*.075)*strength*
     Math.exp(-Math.pow((z-center)/15,2));
  }
@@ -442,6 +490,7 @@ function track(z){
    const t=(z-start)/loopWidth;
    const angle=t*Math.PI*2;
    const fade=Math.sin(Math.PI*t);
+
    x+=Math.sin(angle)*loopRadius*fade;
    y+=loopRadius*(1-Math.cos(angle))*fade;
   }
@@ -624,9 +673,11 @@ function buildBonusEnvironment(){
  for(let z=factoryStart+35;z<factoryEnd;z+=65){
   const p=track(z);
   const machine=new THREE.Group();
+
   addBox(machine,0,1,0,5,3,4,0x3978bd);
   addBox(machine,0,2.8,0,4,.4,3.5,0xf5c400);
   addBox(machine,0,3.8,0,1.3,1.5,1.3,0xc52c35);
+
   machine.position.set(p.x+((Math.floor(z/65)%2)?-13:13),-4,z);
   scene.add(machine);
   environment.push(machine);
@@ -641,6 +692,7 @@ function buildBonusEnvironment(){
 
  const houseZ=7600;
  const house=new THREE.Group();
+
  addBox(house,0,3,0,20,13,16,0xe9e1d3);
 
  const roof=new THREE.Mesh(new THREE.ConeGeometry(14,8,4),mat(0x9c3038));
@@ -652,6 +704,7 @@ function buildBonusEnvironment(){
  addBox(house,-5,5,8.2,3,3,.3,0x75bde8);
  addBox(house,5,5,8.2,3,3,.3,0x75bde8);
  addBox(house,6,15,-3,2,7,2,0x8d3c32);
+
  house.position.set(track(houseZ).x,-5,houseZ);
  scene.add(house);
  environment.push(house);
@@ -684,6 +737,7 @@ function buildTrack(){
 
   const tangent=new THREE.Vector3(after.x-before.x,after.y-before.y,after.z-before.z).normalize();
   let lateral=new THREE.Vector3(tangent.z,0,-tangent.x).normalize();
+
   if(lateral.length()<.1)lateral.set(1,0,0);
 
   left.push(new THREE.Vector3(p.x+lateral.x*1.05,p.y+.12,p.z+lateral.z*1.05));
@@ -705,12 +759,14 @@ function buildTrack(){
   const p=track(z);
   const before=track(Math.max(0,z-.5));
   const after=track(Math.min(total,z+.5));
+
   const tangent=new THREE.Vector3(after.x-before.x,after.y-before.y,after.z-before.z).normalize();
   const lateral=new THREE.Vector3(tangent.z,0,-tangent.x).normalize();
   const normal=new THREE.Vector3().crossVectors(tangent,lateral).normalize();
 
   const sleeper=new THREE.Mesh(new THREE.BoxGeometry(3.1,.22,.65),woodMat);
   const basis=new THREE.Matrix4().makeBasis(lateral,normal,tangent);
+
   sleeper.quaternion.setFromRotationMatrix(basis);
   sleeper.position.set(p.x,p.y-.30,p.z);
   sleeper.castShadow=true;
@@ -833,6 +889,7 @@ function buildStars(){
   const p=track(z);
   const star=new THREE.Mesh(new THREE.OctahedronGeometry(.45),goldMat);
   star.position.set(p.x,p.y+1.8,p.z);
+
   scene.add(star);
   stars.push({mesh:star,z,taken:false});
  }
@@ -852,13 +909,14 @@ function buildLevel(){
   for(let i=0;i<9;i++)addTruck(4450+i*225,i);
   for(let i=0;i<7;i++)addFallingToy(4620+i*235,i);
 
-  // Obstacles supplémentaires sur le parcours bonus.
+  // Obstacles répartis sur tout le niveau bonus.
   for(let i=0;i<24;i++){
    const z=250+i*310;
    if(z<total-250)addObstacle(z,i+101);
   }
  }else{
   total=420+level*2;
+
   if(level===1)buildChristmasOutside();
   else buildToyShop();
  }
@@ -914,9 +972,11 @@ function jump(){
 
 function currentSpeedLimit(){
  let limit=maxSpeed();
+
  if(regulatorOn&&(level>=30||adminMode)){
   limit=Math.min(limit,REGULATOR_LIMIT);
  }
+
  return limit;
 }
 
@@ -937,8 +997,11 @@ function updateRegulatorButton(){
 
 function toggleRegulator(){
  if(level<30&&!adminMode)return;
+
  regulatorOn=!regulatorOn;
+
  if(regulatorOn)speed=Math.min(speed,REGULATOR_LIMIT);
+
  updateRegulatorButton();
 }
 
@@ -975,6 +1038,7 @@ function update(delta=1){
     endLevel(false);
     return;
    }
+
    o.hit=true;
   }
  }
@@ -983,6 +1047,7 @@ function update(delta=1){
   for(const truck of bonusTrucks){
    const p=track(truck.z);
    const lateral=Math.sin(performance.now()*.0012+truck.phase)*10;
+
    truck.group.position.x=p.x+lateral;
    truck.group.position.y=p.y-1;
 
@@ -993,6 +1058,7 @@ function update(delta=1){
      endLevel(false);
      return;
     }
+
     truck.hit=true;
    }
   }
@@ -1021,6 +1087,7 @@ function update(delta=1){
 
  if(level===101){
   const t=progress/total;
+
   if(t<.15)bonusStage="EXTÉRIEUR";
   else if(t<.34)bonusStage="MAGASIN DE JOUETS";
   else if(t<.54)bonusStage="FABRIQUE";
@@ -1058,6 +1125,7 @@ function updateCamera(){
  );
 
  camera.position.lerp(target,.12);
+
  camera.lookAt(
   p.x+direction.x*1.5,
   p.y+1.2+jumpHeight*.3,
@@ -1088,6 +1156,7 @@ function showFinalEnding(){
  saveGame();
 
  screen.style.display="flex";
+
  document.getElementById("panel").innerHTML=`
   <h1>🎄🏆 FÉLICITATIONS ! 🏆🎄</h1>
   <h2>Tu es arrivé chez toi !</h2>
@@ -1121,6 +1190,7 @@ function animateEnding(dt){
   new THREE.Vector3(p.x+12,p.y+8,p.z-17+progressCinematic*3),
   .025
  );
+
  camera.lookAt(p.x,p.y+2,p.z+8);
 
  if(endingTime>6)showFinalEnding();
@@ -1269,6 +1339,7 @@ function endLevel(won){
   document.getElementById("next").onclick=()=>{
    startLevel(final?101:Math.min(100,level+1));
   };
+
   document.getElementById("levelsButton").onclick=showLevels;
   document.getElementById("menuButton").onclick=showMenu;
 
@@ -1337,6 +1408,7 @@ function mobileButton(id,key){
 
  button.addEventListener("pointerdown",e=>{
   e.preventDefault();
+
   if(key==="jump")jump();
   else keys[key]=true;
  });
