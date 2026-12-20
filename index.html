@@ -81,8 +81,8 @@ import * as THREE from "three";
    CONFIGURATION ADMIN
 ========================================= */
 
-// Configure ici un identifiant et un mot de passe
-// réservés au jeu. Ces valeurs sont visibles dans le code public.
+// Utilise des identifiants réservés au jeu.
+// Attention : le code publié sur GitHub est visible.
 const ADMIN_EMAIL="pierrickpoitout@gmail.com";
 const ADMIN_PASSWORD="balade-en-charette";
 
@@ -103,31 +103,22 @@ let bonusUnlocked=false;
 
 function saveGame(){
  if(adminMode)return;
-
  const data={version:2,unlocked,continueLevel,totalStars,bonusUnlocked};
-
- try{
-  localStorage.setItem(SAVE_KEY,JSON.stringify(data));
- }catch(error){
-  console.warn("Sauvegarde indisponible :",error);
- }
+ try{localStorage.setItem(SAVE_KEY,JSON.stringify(data));}
+ catch(error){console.warn("Sauvegarde indisponible :",error);}
 }
 
 function loadGame(){
  try{
   const raw=localStorage.getItem(SAVE_KEY);
   if(!raw)return;
-
   const data=JSON.parse(raw);
   if(!data||typeof data!=="object")return;
-
   unlocked=Math.max(1,Math.min(100,Number(data.unlocked)||1));
   continueLevel=Math.max(1,Math.min(101,Number(data.continueLevel)||1));
   totalStars=Math.max(0,Number(data.totalStars)||0);
   bonusUnlocked=data.bonusUnlocked===true;
- }catch(error){
-  console.warn("Sauvegarde illisible :",error);
- }
+ }catch(error){console.warn("Sauvegarde illisible :",error);}
 }
 
 loadGame();
@@ -139,7 +130,6 @@ loadGame();
 function showAdminLogin(){
  playing=false;
  screen.style.display="flex";
-
  document.getElementById("panel").innerHTML=`
   <h1>🔐 Connexion Admin</h1>
   <p>Accès réservé à l'administration de Christmas Cart Ride.</p>
@@ -151,47 +141,37 @@ function showAdminLogin(){
   <p id="adminError" style="color:#ffaaaa"></p>
   <button id="adminBack">RETOUR</button>
  `;
-
  document.getElementById("adminBack").onclick=showMenu;
-
  document.getElementById("adminForm").onsubmit=e=>{
   e.preventDefault();
-
   const email=document.getElementById("adminEmail").value.trim();
   const password=document.getElementById("adminPassword").value;
-
-  if(email===ADMIN_EMAIL&&password===ADMIN_PASSWORD){
-   loginAdmin();
-  }else{
-   document.getElementById("adminError").textContent="Identifiants incorrects.";
-  }
+  if(email===ADMIN_EMAIL&&password===ADMIN_PASSWORD)loginAdmin();
+  else document.getElementById("adminError").textContent="Identifiants incorrects.";
  };
 }
 
 function loginAdmin(){
  adminOriginalProgress={unlocked,continueLevel,totalStars,bonusUnlocked};
-
  adminMode=true;
  unlocked=100;
  continueLevel=1;
  bonusUnlocked=true;
  totalStars=0;
-
  showMenu();
 }
 
 function logoutAdmin(){
  adminMode=false;
-
  if(adminOriginalProgress){
   unlocked=adminOriginalProgress.unlocked;
   continueLevel=adminOriginalProgress.continueLevel;
   totalStars=adminOriginalProgress.totalStars;
   bonusUnlocked=adminOriginalProgress.bonusUnlocked;
  }
-
  adminOriginalProgress=null;
  regulatorOn=false;
+ lastCollision=null;
  saveGame();
  showMenu();
 }
@@ -257,6 +237,9 @@ let bonusToys=[];
 let bonusTrucks=[];
 let bonusStage="";
 
+// Mémorise précisément l'obstacle de la dernière collision.
+let lastCollision=null;
+
 const levelHud=document.getElementById("levelHud");
 const levelMax=document.getElementById("levelMax");
 const percent=document.getElementById("percent");
@@ -304,27 +287,24 @@ function clearLevel(){
   clearGroup(trackGroup);
   trackGroup=null;
  }
-
  environment.forEach(object=>{
   scene.remove(object);
   disposeObject(object);
  });
  environment=[];
-
  obstacles.forEach(o=>{
   scene.remove(o.group);
   disposeObject(o.group);
  });
  obstacles=[];
-
  stars.forEach(s=>{
   scene.remove(s.mesh);
   disposeObject(s.mesh);
  });
  stars=[];
-
  bonusToys=[];
  bonusTrucks=[];
+ lastCollision=null;
 }
 
 /* =========================================
@@ -336,11 +316,11 @@ function difficulty(){
 }
 
 function obstacleCount(){
- return Math.floor(5+Math.min(level,100)*.24);
+ return 10;
 }
 
 function obstacleSpacing(){
- return 42-difficulty()*19;
+ return total/11;
 }
 
 function maxSpeed(){
@@ -353,14 +333,48 @@ function smooth(a,b,t){
 }
 
 /* =========================================
-   PARCOURS BONUS : VIRAGES, LOOPINGS
-   ET 52 BOSSES VERTICALES
+   BOSSES ET LOOPINGS VERTICAUX
+========================================= */
+
+// Ajoute 10 bosses verticales dans une zone donnée.
+// La forme est progressive afin de ne pas créer de
+// rupture brutale dans les rails.
+function verticalFeatures(z,start,end,count=10,height=4.5){
+ const length=end-start;
+ const spacing=length/(count+1);
+ const radius=spacing*.28;
+ let result=0;
+
+ for(let i=1;i<=count;i++){
+  const center=start+i*spacing;
+  const distance=Math.abs(z-center);
+
+  if(distance<radius){
+   const q=distance/radius;
+   const shape=.5+.5*Math.cos(Math.PI*q);
+   result+=height*shape;
+  }
+ }
+ return result;
+}
+
+// Les cinq zones du niveau bonus correspondent à
+// cinq décors différents.
+const bonusDecorZones=[
+ {start:0,end:1200,name:"EXTÉRIEUR"},
+ {start:1200,end:2700,name:"MAGASIN DE JOUETS"},
+ {start:2700,end:4300,name:"FABRIQUE"},
+ {start:4300,end:6560,name:"COUR DES CAMIONS"},
+ {start:6560,end:8000,name:"RETOUR À LA MAISON"}
+];
+
+/* =========================================
+   PARCOURS BONUS
 ========================================= */
 
 function bonusTrack(z){
  const t=THREE.MathUtils.clamp(z/total,0,1);
 
- // Virages successifs sur toute la longueur.
  let x=
   Math.sin(t*Math.PI*10)*10+
   Math.sin(t*Math.PI*19)*4+
@@ -370,43 +384,12 @@ function bonusTrack(z){
   Math.sin(t*Math.PI*8)*1.5+
   Math.sin(t*Math.PI*18)*.8;
 
- // Deux loopings conservés.
- const loop1=.25;
- const loop2=.67;
- const loopWidth=.075;
-
- for(const center of [loop1,loop2]){
-  const start=center-loopWidth/2;
-  const end=center+loopWidth/2;
-
-  if(t>=start&&t<=end){
-   const q=(t-start)/loopWidth;
-   const angle=q*Math.PI*2;
-   const fade=Math.sin(Math.PI*q);
-   y+=5.5*(1-Math.cos(angle))*fade;
-   x+=Math.sin(angle)*2.5*fade;
-  }
- }
-
- // Grandes courbes supplémentaires.
+ // Virages supplémentaires.
  x+=Math.sin(t*Math.PI*6)*5;
 
- // 52 bosses verticales réparties sur les 8 000 unités.
- // Chaque bosse possède une montée et une descente progressives.
- const bumpCount=52;
- const bumpSpacing=total/(bumpCount+1);
- const bumpRadius=bumpSpacing*.42;
- const bumpHeight=4.5;
-
- for(let i=1;i<=bumpCount;i++){
-  const center=i*bumpSpacing;
-  const distance=Math.abs(z-center);
-
-  if(distance<bumpRadius){
-   const q=distance/bumpRadius;
-   const shape=.5+.5*Math.cos(Math.PI*q);
-   y+=bumpHeight*shape;
-  }
+ // Dix bosses verticales dans chacun des cinq décors.
+ for(const zone of bonusDecorZones){
+  y+=verticalFeatures(z,zone.start,zone.end,10,4.8);
  }
 
  return {x,y,z};
@@ -438,22 +421,8 @@ function track(z){
     Math.exp(-Math.pow((z-center)/15,2));
  }
 
- const loopCenters=[total*.36,total*.72];
- const loopRadius=4.2+d*.7;
- const loopWidth=27;
-
- for(const center of loopCenters){
-  const start=center-loopWidth/2;
-  const end=center+loopWidth/2;
-
-  if(z>=start&&z<=end){
-   const t=(z-start)/loopWidth;
-   const angle=t*Math.PI*2;
-   const fade=Math.sin(Math.PI*t);
-   x+=Math.sin(angle)*loopRadius*fade;
-   y+=loopRadius*(1-Math.cos(angle))*fade;
-  }
- }
+ // Dix bosses verticales par niveau et par décor.
+ y+=verticalFeatures(z,0,total,10,4.8);
 
  return {x,y,z};
 }
@@ -464,7 +433,6 @@ function track(z){
 
 function tree(x,y,z,size=1){
  const group=new THREE.Group();
-
  const trunk=new THREE.Mesh(
   new THREE.CylinderGeometry(.15,.2,.7,8),woodMat
  );
@@ -527,7 +495,6 @@ function buildToyShop(){
  for(let z=0;z<total;z+=18){
   const beam=addBox(scene,0,17,z,70,.5,.5,0xf5c400);
   environment.push(beam);
-
   const light=new THREE.PointLight(0xffe6a8,1.3,25);
   light.position.set(0,15,z);
   scene.add(light);
@@ -538,7 +505,6 @@ function buildToyShop(){
 
  for(let z=8;z<total;z+=13){
   const p=track(z);
-
   for(const side of [-1,1]){
    const shelf=new THREE.Group();
    addBox(shelf,0,1.1,0,5,2.2,2,0x70472e);
@@ -599,7 +565,6 @@ function buildBonusEnvironment(){
 
  for(let z=shopStart+25;z<shopEnd;z+=55){
   const p=track(z);
-
   for(const side of [-1,1]){
    const shelf=new THREE.Group();
    addBox(shelf,0,1,0,6,2,2,0x70472e);
@@ -689,11 +654,9 @@ function buildTrack(){
   const p=track(z);
   const before=track(Math.max(0,z-.2));
   const after=track(Math.min(total,z+.2));
-
   const tangent=new THREE.Vector3(after.x-before.x,after.y-before.y,after.z-before.z).normalize();
   let lateral=new THREE.Vector3(tangent.z,0,-tangent.x).normalize();
   if(lateral.length()<.1)lateral.set(1,0,0);
-
   left.push(new THREE.Vector3(p.x+lateral.x*1.05,p.y+.12,p.z+lateral.z*1.05));
   right.push(new THREE.Vector3(p.x-lateral.x*1.05,p.y+.12,p.z-lateral.z*1.05));
  }
@@ -716,7 +679,6 @@ function buildTrack(){
   const tangent=new THREE.Vector3(after.x-before.x,after.y-before.y,after.z-before.z).normalize();
   const lateral=new THREE.Vector3(tangent.z,0,-tangent.x).normalize();
   const normal=new THREE.Vector3().crossVectors(tangent,lateral).normalize();
-
   const sleeper=new THREE.Mesh(new THREE.BoxGeometry(3.1,.22,.65),woodMat);
   const basis=new THREE.Matrix4().makeBasis(lateral,normal,tangent);
   sleeper.quaternion.setFromRotationMatrix(basis);
@@ -784,13 +746,12 @@ function addObstacle(z,index){
 
  group.position.set(p.x,p.y-.15,p.z);
  scene.add(group);
- obstacles.push({group,z,hit:false});
+ obstacles.push({group,z,hit:false,type:"obstacle"});
 }
 
 function addTruck(z,index){
  const p=track(z);
  const group=new THREE.Group();
-
  addBox(group,0,1,0,5,1.8,2.8,index%2?0xc52c35:0x3978bd);
  addBox(group,0,2.25,-.2,2.3,.8,2.5,0xe4e9ef);
 
@@ -805,8 +766,7 @@ function addTruck(z,index){
 
  group.position.set(p.x,p.y-1,z);
  scene.add(group);
-
- bonusTrucks.push({group,z,phase:index*Math.PI*.8,hit:false});
+ bonusTrucks.push({group,z,phase:index*Math.PI*.8,hit:false,type:"truck"});
 }
 
 function addFallingToy(z,index){
@@ -824,7 +784,6 @@ function addFallingToy(z,index){
 
  const p=track(z);
  group.position.set(p.x+(index%2?3:-3),35,z);
-
  scene.add(group);
  bonusToys.push({group,z,landed:false,phase:index*.8});
 }
@@ -860,10 +819,13 @@ function buildLevel(){
   for(let i=0;i<9;i++)addTruck(4450+i*225,i);
   for(let i=0;i<7;i++)addFallingToy(4620+i*235,i);
 
-  // 50 obstacles supplémentaires répartis sur le bonus.
-  for(let i=0;i<50;i++){
-   const z=220+i*150;
-   if(z<total-250)addObstacle(z,i+101);
+  // Dix obstacles dans chacun des cinq décors.
+  let obstacleIndex=101;
+  for(const zone of bonusDecorZones){
+   const spacing=(zone.end-zone.start)/11;
+   for(let i=1;i<=10;i++){
+    addObstacle(zone.start+i*spacing,obstacleIndex++);
+   }
   }
  }else{
   total=420+level*2;
@@ -875,26 +837,19 @@ function buildLevel(){
  buildStars();
 
  if(level!==101){
-  const count=obstacleCount();
-  const spacing=obstacleSpacing();
-
-  for(let i=0;i<count;i++){
-   const z=45+i*spacing;
-   if(z<total-20)addObstacle(z,i+level);
+  // Dix obstacles dans chaque niveau/décor.
+  const spacing=total/11;
+  for(let i=1;i<=10;i++){
+   addObstacle(i*spacing,i+level);
   }
  }
-
- levelHud.textContent=level===101?"BONUS":level;
- levelMax.textContent=level===101?"":" /100";
-
- updateCart();
 
  const p=track(0);
  cameraOrbit=0;
  camera.position.set(p.x,p.y+5,-10);
  camera.lookAt(p.x,p.y+1,8);
-
  updateRegulatorButton();
+ updateCart();
 }
 
 /* =========================================
@@ -904,11 +859,9 @@ function buildLevel(){
 function updateCart(){
  const p=track(progress);
  const ahead=track(Math.min(total,progress+1));
-
  const dx=ahead.x-p.x;
  const dy=ahead.y-p.y;
  const dz=ahead.z-p.z;
-
  cart.position.set(p.x,p.y+jumpHeight,p.z);
  cart.rotation.order="YXZ";
  cart.rotation.y=Math.atan2(dx,dz);
@@ -954,20 +907,17 @@ regulatorButton.onclick=toggleRegulator;
 
 function update(delta=1){
  if(!playing)return;
-
  const dt=Math.min(delta,2);
 
  if(keys.ArrowUp||keys.w)speed+=.006*dt;
  else speed-=.002*dt;
 
  if(keys.ArrowDown||keys.s)speed-=.008*dt;
-
  speed=THREE.MathUtils.clamp(speed,0,currentSpeedLimit());
 
  if(jumpHeight>0||jumpVelocity>0){
   jumpHeight+=jumpVelocity*dt;
   jumpVelocity-=.009*dt;
-
   if(jumpHeight<0){
    jumpHeight=0;
    jumpVelocity=0;
@@ -980,6 +930,7 @@ function update(delta=1){
  for(const o of obstacles){
   if(!o.hit&&Math.abs(o.z-progress)<1.8){
    if(jumpHeight<1.15){
+    lastCollision=o;
     endLevel(false);
     return;
    }
@@ -996,8 +947,8 @@ function update(delta=1){
 
    if(!truck.hit&&Math.abs(truck.z-progress)<3){
     const cartP=track(progress);
-
     if(Math.abs(truck.group.position.x-cartP.x)<3.5&&jumpHeight<1.7){
+     lastCollision=truck;
      endLevel(false);
      return;
     }
@@ -1010,7 +961,6 @@ function update(delta=1){
     toy.group.position.y=Math.max(-3,toy.group.position.y-.12*dt);
     toy.group.rotation.x+=.018*dt;
     toy.group.rotation.y+=.025*dt;
-
     if(toy.group.position.y<=-3)toy.landed=true;
    }
   }
@@ -1051,11 +1001,7 @@ function update(delta=1){
 function updateCamera(){
  const p=track(progress);
  const ahead=track(Math.min(total,progress+5));
-
- const direction=new THREE.Vector3(
-  ahead.x-p.x,ahead.y-p.y,ahead.z-p.z
- ).normalize();
-
+ const direction=new THREE.Vector3(ahead.x-p.x,ahead.y-p.y,ahead.z-p.z).normalize();
  const trackYaw=Math.atan2(direction.x,direction.z);
  const viewYaw=trackYaw+cameraOrbit;
 
@@ -1082,7 +1028,6 @@ function beginBonusEnding(){
  bonusEnding=true;
  endingTime=0;
  speed=0;
-
  const p=track(total);
  camera.position.set(p.x+13,p.y+10,p.z-23);
  camera.lookAt(p.x,p.y+4,p.z+10);
@@ -1107,7 +1052,6 @@ function showFinalEnding(){
   <button id="replayBonus">REJOUER LE BONUS</button>
   <button id="mainMenu">MENU PRINCIPAL</button>
  `;
-
  document.getElementById("replayBonus").onclick=()=>startLevel(101);
  document.getElementById("mainMenu").onclick=showMenu;
 }
@@ -1124,13 +1068,11 @@ function animateEnding(dt){
  );
 
  cart.rotation.y=Math.sin(endingTime*1.5)*.12;
-
  camera.position.lerp(
   new THREE.Vector3(p.x+12,p.y+8,p.z-17+progressCinematic*3),
   .025
  );
  camera.lookAt(p.x,p.y+2,p.z+8);
-
  if(endingTime>6)showFinalEnding();
 }
 
@@ -1184,7 +1126,6 @@ function showLevels(){
  for(let i=1;i<=100;i++){
   const locked=!adminMode&&i>unlocked;
   const done=i<unlocked;
-
   html+=`
    <button class="level ${done?"done":""} ${i===unlocked?"current":""}"
     data-level="${i}" ${locked?"disabled":""}>
@@ -1193,11 +1134,7 @@ function showLevels(){
  }
 
  html+=`</div>`;
-
- if(bonusUnlocked||adminMode){
-  html+=`<button id="bonusLevel">🎁 NIVEAU BONUS SECRET</button>`;
- }
-
+ if(bonusUnlocked||adminMode)html+=`<button id="bonusLevel">🎁 NIVEAU BONUS SECRET</button>`;
  html+=`<button id="back">RETOUR</button>`;
 
  document.getElementById("panel").innerHTML=html;
@@ -1211,6 +1148,33 @@ function showLevels(){
  }
 
  document.getElementById("back").onclick=showMenu;
+}
+
+/* =========================================
+   RÉSURRECTION ADMIN
+========================================= */
+
+// Reprend la partie trois mètres après l'obstacle
+// qui a provoqué la collision.
+function reviveAdmin(){
+ if(!adminMode||!lastCollision)return;
+
+ const collision=lastCollision;
+ collision.hit=true;
+
+ progress=Math.min(total-2,collision.z+3);
+ speed=0;
+ jumpHeight=0;
+ jumpVelocity=0;
+ jumpPressed=false;
+ lastCollision=null;
+
+ screen.style.display="none";
+ playing=true;
+
+ updateCart();
+ updateCamera();
+ updateSpeedDisplay();
 }
 
 /* =========================================
@@ -1232,6 +1196,7 @@ function startLevel(n){
  cameraOrbit=0;
  regulatorOn=false;
  bonusEnding=false;
+ lastCollision=null;
  playing=true;
 
  percent.textContent=0;
@@ -1248,16 +1213,16 @@ function endLevel(won){
  screen.style.display="flex";
 
  if(won){
+  lastCollision=null;
+
   if(!adminMode){
    unlocked=Math.max(unlocked,Math.min(100,level+1));
-
    if(level===100){
     bonusUnlocked=true;
     continueLevel=101;
    }else{
     continueLevel=Math.min(100,level+1);
    }
-
    totalStars+=starsCount;
    saveGame();
   }
@@ -1290,10 +1255,15 @@ function endLevel(won){
    <h1>💥 Oups !</h1>
    <h2>${level===101?"Un camion ou un obstacle t'a bloqué le passage !":"Tu as rencontré un obstacle !"}</h2>
    <p>Essaie de sauter au bon moment avec ESPACE.</p>
+   ${adminMode&&lastCollision?'<p style="color:#f5c400;font-weight:bold">🔐 Option Admin disponible : résurrection après la collision.</p><button id="reviveAdmin">✨ REVIVRE 3 MÈTRES APRÈS L'OBSTACLE</button>':""}
    <button id="retry">RÉESSAYER</button>
    <button id="levelsButton">NIVEAUX</button>
    <button id="menuButton">MENU PRINCIPAL</button>
   `;
+
+  if(adminMode&&lastCollision){
+   document.getElementById("reviveAdmin").onclick=reviveAdmin;
+  }
 
   document.getElementById("retry").onclick=()=>startLevel(level);
   document.getElementById("levelsButton").onclick=showLevels;
@@ -1349,10 +1319,7 @@ function mobileButton(id,key){
   else keys[key]=true;
  });
 
- const release=()=>{
-  keys[key]=false;
- };
-
+ const release=()=>{keys[key]=false;};
  button.addEventListener("pointerup",release);
  button.addEventListener("pointerleave",release);
  button.addEventListener("pointercancel",release);
@@ -1392,9 +1359,7 @@ function animate(now=performance.now()){
   }
  }
 
- if(bonusEnding){
-  animateEnding(delta/60);
- }
+ if(bonusEnding)animateEnding(delta/60);
 
  renderer.render(scene,camera);
 }
