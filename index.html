@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -82,8 +83,8 @@ import * as THREE from "three";
 
 // Modifie ces deux valeurs pour choisir tes identifiants.
 // Attention : ces valeurs seront visibles dans le code public du site.
-const ADMIN_EMAIL="admin@exemple.fr";
-const ADMIN_PASSWORD="CHANGE-MOI-AVANT-PUBLICATION";
+const ADMIN_EMAIL="pierrickpoitout@gmail.com";
+const ADMIN_PASSWORD="balade-en-charette";
 
 let adminMode=false;
 let adminOriginalProgress=null;
@@ -1183,13 +1184,13 @@ function showLevels(){
    </button>`;
  }
 
- html+=</div>;
+ html+=`</div>`;
 
  if(bonusUnlocked||adminMode){
-  html+=<button id="bonusLevel">🎁 NIVEAU BONUS SECRET</button>;
+  html+=`<button id="bonusLevel">🎁 NIVEAU BONUS SECRET</button>`;
  }
 
- html+=<button id="back">RETOUR</button>;
+ html+=`<button id="back">RETOUR</button>`;
 
  document.getElementById("panel").innerHTML=html;
 
