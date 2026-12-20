@@ -11,12 +11,14 @@ body{margin:0;overflow:hidden;font-family:Arial,sans-serif;background:#07172b;co
 canvas{display:block}
 #hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:7px;pointer-events:none;z-index:2;flex-wrap:wrap}
 .info{background:#102b46ef;border:1px solid #ffffff55;padding:10px 13px;border-radius:12px;font-weight:bold;font-size:13px}
+#levelSelector{pointer-events:auto;cursor:pointer;user-select:none}
+#levelSelector:hover{background:#1b4264}
 #help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#102b46ef;padding:11px 15px;border-radius:12px;text-align:center;font-size:13px;z-index:2}
 #speedPanel{position:fixed;right:12px;bottom:12px;z-index:3;background:#102b46ed;border:1px solid #ffffff66;border-radius:14px;padding:12px 14px;min-width:145px;text-align:center}
 #speedValue{font-size:25px;font-weight:bold;color:#f5c400}
 #speedLabel{font-size:11px;color:#dcecff}
 #regulatorButton{font-size:12px;padding:8px 10px;margin:7px 0 0;width:100%}
-#screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#061426dd;text-align:center;padding:15px;z-index:5;overflow:auto}
+#screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#061426dd;text-align:center;padding:15px;z-index:5;overflow:auto}
 #panel{width:min(650px,100%);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#17476c,#09233d);border:2px solid #ffffff77;border-radius:22px;padding:24px;box-shadow:0 15px 50px #0008}
 h1{font-size:clamp(27px,6vw,43px);margin:0 0 12px}
 button{border:0;border-radius:11px;background:#f5c400;color:#17283b;font-weight:bold;font-size:16px;padding:12px 19px;cursor:pointer;margin:5px}
@@ -31,6 +33,29 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 #mobile button{width:65px;height:53px;padding:5px;font-size:22px}
 #mobile .cameraButton{font-size:17px}
 .smallText{font-size:13px;line-height:1.6;color:#e0edfa}
+
+/* NOUVEAUX BOUTONS DU MENU */
+#startButton{
+ position:fixed;
+ bottom:20px;
+ left:50%;
+ transform:translateX(-50%);
+ z-index:4;
+ min-width:190px;
+ padding:15px 28px;
+ font-size:19px;
+ box-shadow:0 5px 20px #0008;
+}
+#accountButton{
+ position:fixed;
+ left:15px;
+ bottom:18px;
+ z-index:4;
+ background:#102b46;
+ color:white;
+ border:1px solid #ffffff88;
+ padding:13px 20px;
+}
 @media(max-width:700px){
  #mobile{display:flex}
  #help{bottom:145px;font-size:10px;max-width:95%;line-height:1.5}
@@ -40,6 +65,8 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
  #regulatorButton{font-size:10px;padding:7px}
  #levels{grid-template-columns:repeat(4,1fr)}
  .info{font-size:10px;padding:7px}
+ #startButton{bottom:15px;min-width:155px;font-size:16px;padding:13px 20px}
+ #accountButton{left:8px;bottom:12px;font-size:13px;padding:11px 13px}
 }
 </style>
 </head>
@@ -47,7 +74,9 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 
 <div id="hud">
  <div class="info">🎄 CHRISTMAS CART RIDE</div>
- <div class="info">🏆 NIVEAU <span id="levelHud">1</span><span id="levelMax">/100</span></div>
+ <div class="info" id="levelSelector" title="Cliquer pour choisir un niveau">
+  🏆 NIVEAU <span id="levelHud">1</span><span id="levelMax">/100</span>
+ </div>
  <div class="info">🚩 <span id="percent">0</span>%</div>
  <div class="info">⭐ <span id="stars">0</span></div>
 </div>
@@ -68,6 +97,9 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
  <button id="cameraRight" class="cameraButton">↷</button>
 </div>
 
+<button id="startButton">▶ DÉMARRER</button>
+<button id="accountButton">👤 COMPTE</button>
+
 <div id="screen"><div id="panel"></div></div>
 
 <script type="importmap">
@@ -86,6 +118,21 @@ const ADMIN_PASSWORD="CHANGE-ME";
 
 let adminMode=false;
 let adminOriginalProgress=null;
+
+/* =========================================
+   ÉLÉMENTS DE L'INTERFACE
+========================================= */
+
+const levelHud=document.getElementById("levelHud");
+const levelMax=document.getElementById("levelMax");
+const percent=document.getElementById("percent");
+const starText=document.getElementById("stars");
+const screen=document.getElementById("screen");
+const panel=document.getElementById("panel");
+const speedValue=document.getElementById("speedValue");
+const regulatorButton=document.getElementById("regulatorButton");
+const startButton=document.getElementById("startButton");
+const accountButton=document.getElementById("accountButton");
 
 /* =========================================
    SAUVEGARDE LOCALE
@@ -137,14 +184,28 @@ function loadGame(){
 loadGame();
 
 /* =========================================
+   AFFICHAGE DES FENÊTRES
+========================================= */
+
+function openPopup(){
+ screen.style.display="flex";
+ startButton.style.display="none";
+ accountButton.style.display="none";
+}
+
+function closePopup(){
+ screen.style.display="none";
+}
+
+/* =========================================
    ADMIN
 ========================================= */
 
 function showAdminLogin(){
  playing=false;
- screen.style.display="flex";
+ openPopup();
 
- document.getElementById("panel").innerHTML=`
+ panel.innerHTML=`
   <h1>🔐 Connexion Admin</h1>
   <p>Accès réservé à l'administration de Christmas Cart Ride.</p>
   <form id="adminForm">
@@ -170,6 +231,26 @@ function showAdminLogin(){
    document.getElementById("adminError").textContent="Identifiants incorrects.";
   }
  };
+}
+
+function showAccount(){
+ if(adminMode){
+  playing=false;
+  openPopup();
+
+  panel.innerHTML=`
+   <h1>👤 Compte administrateur</h1>
+   <p style="color:#f5c400;font-weight:bold">🔐 MODE ADMIN ACTIVÉ</p>
+   <p>Tous les niveaux sont débloqués.</p>
+   <button id="accountLogout">🚪 DÉCONNEXION</button>
+   <button id="accountBack">RETOUR</button>
+  `;
+
+  document.getElementById("accountLogout").onclick=logoutAdmin;
+  document.getElementById("accountBack").onclick=showMenu;
+ }else{
+  showAdminLogin();
+ }
 }
 
 function loginAdmin(){
@@ -281,14 +362,6 @@ let bonusStage="";
 
 let lastCollision=null;
 
-const levelHud=document.getElementById("levelHud");
-const levelMax=document.getElementById("levelMax");
-const percent=document.getElementById("percent");
-const starText=document.getElementById("stars");
-const screen=document.getElementById("screen");
-const speedValue=document.getElementById("speedValue");
-const regulatorButton=document.getElementById("regulatorButton");
-
 /* =========================================
    OUTILS
 ========================================= */
@@ -389,11 +462,8 @@ function smooth(a,b,t){
 }
 
 /* =========================================
-   NOUVELLE BOSSE AU DÉPART
+   BOSSE AU DÉPART
 ========================================= */
-
-// Une bosse verticale centrée à 10 mètres.
-// La forme en cosinus crée une montée et une descente douces.
 
 function startingBump(z){
  const center=10;
@@ -462,7 +532,6 @@ function bonusTrack(z){
   y+=verticalFeatures(z,zone.start,zone.end,10,4.8);
  }
 
- // Bosse supplémentaire à 10 mètres du départ.
  y+=startingBump(z);
 
  return {x,y,z};
@@ -502,8 +571,6 @@ function track(z){
  }
 
  y+=verticalFeatures(z,0,total,10,4.8);
-
- // Bosse supplémentaire à 10 mètres du départ.
  y+=startingBump(z);
 
  return {x,y,z};
@@ -1454,9 +1521,9 @@ function showFinalEnding(){
  totalStars+=starsCount;
  saveGame();
 
- screen.style.display="flex";
+ openPopup();
 
- document.getElementById("panel").innerHTML=`
+ panel.innerHTML=`
   <h1>🎄🏆 FÉLICITATIONS ! 🏆🎄</h1>
   <h2>Tu es arrivé chez toi !</h2>
   <p>Tu as terminé les 100 niveaux et le niveau bonus secret.</p>
@@ -1506,50 +1573,35 @@ function animateEnding(dt){
 }
 
 /* =========================================
-   MENUS
+   MENU PRINCIPAL SANS POPUP
 ========================================= */
 
 function showMenu(){
  playing=false;
  bonusEnding=false;
- screen.style.display="flex";
 
- document.getElementById("panel").innerHTML=`
-  <h1>🎄 Christmas Cart Ride</h1>
-  <h2>❄️ 100 niveaux à découvrir ❄️</h2>
-  <p>Un parcours de Noël, puis un immense magasin de jouets !</p>
-  <p>🏆 Niveau débloqué : ${adminMode?"100/100":unlocked+"/100"}</p>
-  <p>⭐ Étoiles : ${totalStars}</p>
-  ${adminMode?'<p style="color:#f5c400;font-weight:bold">🔐 MODE ADMIN ACTIVÉ</p>':""}
-  <button id="continue">JOUER</button>
-  <button id="showLevels">CHOISIR UN NIVEAU</button>
-  ${bonusUnlocked||adminMode?'<button id="bonusMenu">🎁 NIVEAU BONUS SECRET</button>':""}
-  ${adminMode?'<button id="logoutAdmin">🚪 DÉCONNEXION ADMIN</button>':'<button id="adminButton">🔐 COMPTE – ADMIN</button>'}
-  <p class="smallText">💾 Progression sauvegardée automatiquement sur cet appareil.</p>
- `;
+ closePopup();
 
- document.getElementById("continue").onclick=()=>{
-  startLevel(continueLevel);
- };
+ startButton.style.display="block";
+ accountButton.style.display="block";
 
- document.getElementById("showLevels").onclick=showLevels;
-
- if(bonusUnlocked||adminMode){
-  document.getElementById("bonusMenu").onclick=()=>{
-   startLevel(101);
-  };
- }
+ startButton.textContent="▶ DÉMARRER";
 
  if(adminMode){
-  document.getElementById("logoutAdmin").onclick=logoutAdmin;
+  accountButton.textContent="🔐 COMPTE ADMIN";
  }else{
-  document.getElementById("adminButton").onclick=showAdminLogin;
+  accountButton.textContent="👤 COMPTE";
  }
 }
 
+/* =========================================
+   SÉLECTION DES NIVEAUX
+========================================= */
+
 function showLevels(){
  playing=false;
- screen.style.display="flex";
+ bonusEnding=false;
+ openPopup();
 
  let html=`
   <h1>🏆 Sélection des niveaux</h1>
@@ -1580,7 +1632,7 @@ function showLevels(){
 
  html+=`<button id="back">RETOUR</button>`;
 
- document.getElementById("panel").innerHTML=html;
+ panel.innerHTML=html;
 
  document.querySelectorAll("[data-level]").forEach(button=>{
   button.onclick=()=>{
@@ -1622,7 +1674,7 @@ function reviveAdmin(){
 
  percent.textContent=Math.floor(progress/total*100);
 
- screen.style.display="none";
+ closePopup();
  playing=true;
 
  updateCart();
@@ -1660,7 +1712,9 @@ function startLevel(n){
  percent.textContent=0;
  starText.textContent=totalStars;
 
- screen.style.display="none";
+ closePopup();
+ startButton.style.display="none";
+ accountButton.style.display="none";
 
  buildLevel();
  saveGame();
@@ -1669,7 +1723,7 @@ function startLevel(n){
 
 function endLevel(won){
  playing=false;
- screen.style.display="flex";
+ openPopup();
 
  if(won){
   lastCollision=null;
@@ -1693,7 +1747,7 @@ function endLevel(won){
 
   const final=level===100;
 
-  document.getElementById("panel").innerHTML=`
+  panel.innerHTML=`
    <h1>${final
     ?"🏆 LES 100 NIVEAUX TERMINÉS !"
     :"🎉 Niveau terminé !"}</h1>
@@ -1724,7 +1778,7 @@ function endLevel(won){
    saveGame();
   }
 
-  document.getElementById("panel").innerHTML=`
+  panel.innerHTML=`
    <h1>💥 Oups !</h1>
    <h2>${level===101
     ?"Un camion ou un obstacle t'a bloqué le passage !"
@@ -1750,6 +1804,20 @@ function endLevel(won){
   document.getElementById("menuButton").onclick=showMenu;
  }
 }
+
+/* =========================================
+   COMMANDES DES NOUVEAUX BOUTONS
+========================================= */
+
+startButton.onclick=()=>{
+ startLevel(continueLevel);
+};
+
+accountButton.onclick=showAccount;
+
+document.getElementById("levelSelector").onclick=()=>{
+ showLevels();
+};
 
 /* =========================================
    COMMANDES CLAVIER
