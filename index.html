@@ -5,14 +5,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Christmas Cart Ride - 100 niveaux</title>
-
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;font-family:Arial,sans-serif;background:#07172b;color:white}
 canvas{display:block}
 #hud{position:fixed;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:7px;pointer-events:none;z-index:2}
-.info{background:#102b46eF;border:1px solid #ffffff55;padding:10px 13px;border-radius:12px;font-weight:bold;font-size:13px}
-#help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#102b46eF;padding:11px 15px;border-radius:12px;text-align:center;font-size:13px;z-index:2}
+.info{background:#102b46ef;border:1px solid #ffffff55;padding:10px 13px;border-radius:12px;font-weight:bold;font-size:13px}
+#help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:#102b46ef;padding:11px 15px;border-radius:12px;text-align:center;font-size:13px;z-index:2}
 #screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#061426dd;text-align:center;padding:15px;z-index:5;overflow:auto}
 #panel{width:min(650px,100%);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#17476c,#09233d);border:2px solid #ffffff77;border-radius:22px;padding:24px;box-shadow:0 15px 50px #0008}
 h1{font-size:clamp(27px,6vw,43px);margin:0 0 12px}
@@ -25,19 +24,8 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 .level.current{outline:3px solid white}
 #mobile{position:fixed;bottom:58px;left:0;right:0;display:none;justify-content:center;gap:12px;z-index:3}
 #mobile button{width:65px;height:53px;padding:5px;font-size:22px}
-#levelTitle{font-size:17px}
-
-/* Compte Appwrite */
-#accountButton{
- position:fixed;top:65px;right:12px;z-index:6;
- margin:0;padding:9px 13px;font-size:13px;
- border:1px solid #ffffff66;border-radius:10px;
-}
-.accountInput{
- display:block;width:100%;margin:10px 0;padding:12px;
- border:1px solid #ffffff66;border-radius:9px;
- background:#07172b;color:white;font-size:15px;
-}
+#accountButton{position:fixed;top:65px;right:12px;z-index:6;margin:0;padding:9px 13px;font-size:13px;border:1px solid #ffffff66;border-radius:10px}
+.accountInput{display:block;width:100%;margin:10px 0;padding:12px;border:1px solid #ffffff66;border-radius:9px;background:#07172b;color:white;font-size:15px}
 .accountMessage{min-height:24px;font-size:13px;overflow-wrap:anywhere}
 .accountSection{border-top:1px solid #ffffff44;margin-top:18px;padding-top:12px}
 @media(max-width:700px){
@@ -49,7 +37,6 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 }
 </style>
 </head>
-
 <body>
 
 <div id="hud">
@@ -60,7 +47,6 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 </div>
 
 <button id="accountButton">👤 COMPTE</button>
-
 <div id="help">↑ Accélérer · ↓ Freiner · ESPACE : sauter · R : recommencer</div>
 
 <div id="mobile">
@@ -69,12 +55,9 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
  <button id="jump">⬆</button>
 </div>
 
-<div id="screen">
- <div id="panel"></div>
-</div>
+<div id="screen"><div id="panel"></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
-
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
 </script>
@@ -120,15 +103,12 @@ function showAccountMessage(message,isError=false){
 }
 
 function friendlyError(error){
- const message=error?.message||"Une erreur inconnue est survenue.";
  if(error?.code===401)return "Identifiants incorrects ou session expirée.";
  if(error?.code===403)return "Accès refusé. Vérifie les permissions de la table Progression.";
  if(error?.code===404)return "La ligne de progression n'existe pas encore.";
  if(error?.code===409)return "Ce compte existe déjà. Essaie de te connecter.";
- return message;
+ return error?.message||"Une erreur inconnue est survenue.";
 }
-
-/* Récupération ou création de la progression */
 
 async function loadCloudProgress(user){
  cloudProgressReady=false;
@@ -166,19 +146,17 @@ async function loadCloudProgress(user){
   unlocked=cloudUnlocked;
   continueLevel=Math.min(cloudLastLevel,unlocked);
   totalStars=cloudStars;
-
   cloudProgressReady=true;
-  starText.textContent=starsCount;
 
+  starText.textContent=starsCount;
   return true;
+
  }catch(error){
   console.error("Erreur de chargement Appwrite :",error);
   cloudProgressReady=false;
   throw error;
  }
 }
-
-/* Sauvegarde de la progression */
 
 function saveCloudProgress(){
  if(!currentUser||!cloudProgressReady)return Promise.resolve();
@@ -194,13 +172,15 @@ function saveCloudProgress(){
   stars:cloudStars
  };
 
+ const userId=currentUser.$id;
+
  saveQueue=saveQueue.then(async()=>{
   await tablesDB.updateRow({
    databaseId:APPWRITE_DATABASE_ID,
    tableId:APPWRITE_TABLE_ID,
-   rowId:currentUser.$id,
+   rowId:userId,
    data,
-   permissions:rowPermissions(currentUser.$id)
+   permissions:rowPermissions(userId)
   });
  }).catch(error=>{
   console.error("Erreur de sauvegarde :",error);
@@ -209,15 +189,11 @@ function saveCloudProgress(){
  return saveQueue;
 }
 
-/* Connexion */
-
 async function loginAccount(email,password){
  await account.createEmailPasswordSession({email,password});
  currentUser=await account.get();
  await loadCloudProgress(currentUser);
 }
-
-/* Création de compte */
 
 async function createAccount(name,email,password){
  await account.create({
@@ -231,8 +207,6 @@ async function createAccount(name,email,password){
  currentUser=await account.get();
  await loadCloudProgress(currentUser);
 }
-
-/* Déconnexion */
 
 async function logoutAccount(){
  await saveQueue;
@@ -251,8 +225,6 @@ async function logoutAccount(){
 
  showMenu();
 }
-
-/* Interface du compte */
 
 function showAccountScreen(){
  playing=false;
@@ -353,6 +325,7 @@ function showAccountScreen(){
   document.getElementById("accountUnlocked").textContent=unlocked;
   document.getElementById("accountStars").textContent=totalStars;
   showAccountMessage("Ta progression est synchronisée avec Appwrite.");
+
   document.getElementById("logoutButton").onclick=async()=>{
    try{
     await logoutAccount();
@@ -364,8 +337,6 @@ function showAccountScreen(){
 }
 
 document.getElementById("accountButton").onclick=showAccountScreen;
-
-/* Vérifier une session déjà existante */
 
 async function restoreSession(){
  try{
@@ -401,7 +372,13 @@ scene.add(sun);
 
 const mat=c=>new THREE.MeshStandardMaterial({color:c});
 const woodMat=mat(0x76513a);
-const railMat=mat(0x525d69);
+const railMat=new THREE.MeshStandardMaterial({
+ color:0xd9e5ef,
+ metalness:.45,
+ roughness:.3,
+ emissive:0x52677d,
+ emissiveIntensity:.55
+});
 const redMat=mat(0xc52c35);
 const greenMat=mat(0x087849);
 const goldMat=mat(0xf5c400);
@@ -424,7 +401,7 @@ let total=420;
 let obstacles=[];
 let stars=[];
 let environment=[];
-let trackGroup;
+let trackGroup=null;
 let cart;
 
 const levelHud=document.getElementById("levelHud");
@@ -459,10 +436,10 @@ function track(z){
 
  return {
   x:Math.sin(z*frequency)*amplitude+
-     Math.sin(z*(.027+d*.012))*2,
+    Math.sin(z*(.027+d*.012))*2,
   y:3+Math.sin(z*.009)*2.5+
-     Math.sin(z*.023)*.6+
-     Math.sin(z*.015)*d*1.3,
+    Math.sin(z*.023)*.6+
+    Math.sin(z*.015)*d*1.3,
   z
  };
 }
@@ -471,27 +448,60 @@ function track(z){
    NETTOYAGE DU PARCOURS
 ========================= */
 
+function disposeObject(object){
+ if(!object)return;
+
+ object.traverse(child=>{
+  if(child.geometry)child.geometry.dispose();
+
+  if(child.material){
+   if(Array.isArray(child.material)){
+    child.material.forEach(m=>m.dispose());
+   }else{
+    child.material.dispose();
+   }
+  }
+ });
+}
+
 function clearGroup(group){
+ if(!group)return;
+
  while(group.children.length){
   const child=group.children[0];
   group.remove(child);
-  if(child.geometry)child.geometry.dispose();
-  if(child.material){
-   if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
-   else child.material.dispose();
-  }
+  disposeObject(child);
  }
 }
 
 function clearLevel(){
- clearGroup(trackGroup);
- environment.forEach(o=>{
-  scene.remove(o);
-  if(o.geometry)o.geometry.dispose();
-  if(o.material)o.material.dispose();
+ // Le groupe des rails n'existe pas encore au premier niveau.
+ // On vérifie donc sa présence avant de le nettoyer.
+ if(trackGroup){
+  scene.remove(trackGroup);
+  clearGroup(trackGroup);
+  trackGroup=null;
+ }
+
+ // Supprimer tous les anciens éléments du décor.
+ environment.forEach(object=>{
+  scene.remove(object);
+  disposeObject(object);
  });
  environment=[];
+
+ // Supprimer les anciens obstacles.
+ obstacles.forEach(obstacle=>{
+  scene.remove(obstacle.group);
+  disposeObject(obstacle.group);
+ });
  obstacles=[];
+
+ // Supprimer les anciennes étoiles.
+ stars.forEach(star=>{
+  scene.remove(star.mesh);
+  disposeObject(star.mesh);
+ });
  stars=[];
 }
 
@@ -515,7 +525,8 @@ function tree(x,y,z,size=1){
  const group=new THREE.Group();
 
  const trunk=new THREE.Mesh(
-  new THREE.CylinderGeometry(.15,.2,.7,8),woodMat
+  new THREE.CylinderGeometry(.15,.2,.7,8),
+  woodMat
  );
  trunk.position.y=.35;
  group.add(trunk);
@@ -530,7 +541,8 @@ function tree(x,y,z,size=1){
  }
 
  const star=new THREE.Mesh(
-  new THREE.SphereGeometry(.12,8,8),goldMat
+  new THREE.SphereGeometry(.12,8,8),
+  goldMat
  );
  star.position.y=size*2.15;
  group.add(star);
@@ -544,88 +556,75 @@ function tree(x,y,z,size=1){
    RAILS
 ========================= */
 
-function cylinderBetween(a,b,r,material){
- const d=new THREE.Vector3().subVectors(b,a);
-
- const mesh=new THREE.Mesh(
-  new THREE.CylinderGeometry(r,r,d.length(),8),
-  material
- );
-
- mesh.position.copy(a).add(b).multiplyScalar(.5);
- mesh.quaternion.setFromUnitVectors(
-  new THREE.Vector3(0,1,0),d.normalize()
- );
-
- trackGroup.add(mesh);
-}
-
 function buildTrack(){
  trackGroup=new THREE.Group();
  scene.add(trackGroup);
 
- // Rails continus, plus épais et lumineux pour rester visibles
- // aussi bien sur la neige que dans le magasin de jouets.
- const railMaterial=new THREE.MeshStandardMaterial({
-  color:0xd9e5ef,
-  metalness:0.45,
-  roughness:0.3,
-  emissive:0x52677d,
-  emissiveIntensity:0.55
- });
+ const railPointsLeft=[];
+ const railPointsRight=[];
 
- // Les rails suivent la courbe exacte du parcours.
- // Le décalage est calculé perpendiculairement à la voie,
- // afin de conserver un écart régulier dans les virages.
- for(const side of [-1,1]){
-  const points=[];
+ // Calculer les deux côtés de la voie en suivant
+ // la direction réelle de chaque portion du parcours.
+ for(let z=0;z<=total;z+=2){
+  const p=track(z);
+  const before=track(Math.max(0,z-1));
+  const after=track(Math.min(total,z+1));
 
-  for(let z=0;z<=total;z+=2){
-   const p=track(z);
-   const before=track(Math.max(0,z-1));
-   const after=track(Math.min(total,z+1));
+  const dx=after.x-before.x;
+  const dz=after.z-before.z;
+  const length=Math.hypot(dx,dz)||1;
 
-   const dx=after.x-before.x;
-   const dz=after.z-before.z;
-   const length=Math.hypot(dx,dz)||1;
-   const normalX=dz/length;
-   const normalZ=-dx/length;
+  const normalX=dz/length;
+  const normalZ=-dx/length;
 
-   points.push(new THREE.Vector3(
-    p.x+normalX*side*1.05,
-    p.y+0.12,
-    p.z+normalZ*side*1.05
-   ));
-  }
+  railPointsLeft.push(new THREE.Vector3(
+   p.x+normalX*1.05,
+   p.y+.12,
+   p.z+normalZ*1.05
+  ));
 
+  railPointsRight.push(new THREE.Vector3(
+   p.x-normalX*1.05,
+   p.y+.12,
+   p.z-normalZ*1.05
+  ));
+ }
+
+ // Rails continus, sans interruption entre les segments.
+ for(const points of [railPointsLeft,railPointsRight]){
   const curve=new THREE.CatmullRomCurve3(points);
+
   const geometry=new THREE.TubeGeometry(
    curve,
    Math.max(400,total*4),
-   0.19,
+   .19,
    12,
    false
   );
 
-  const rail=new THREE.Mesh(geometry,railMaterial);
+  const rail=new THREE.Mesh(geometry,railMat);
   rail.castShadow=true;
   rail.receiveShadow=true;
   trackGroup.add(rail);
  }
 
- // Traverses en bois conservées sous les deux rails.
+ // Traverses en bois sous les rails.
  for(let z=0;z<total;z+=2){
   const p=track(z);
   const before=track(Math.max(0,z-1));
   const after=track(Math.min(total,z+1));
 
   const sleeper=new THREE.Mesh(
-   new THREE.BoxGeometry(3.1,0.22,0.65),
+   new THREE.BoxGeometry(3.1,.22,.65),
    woodMat
   );
 
-  sleeper.position.set(p.x,p.y-0.30,p.z);
-  sleeper.rotation.y=Math.atan2(after.x-before.x,after.z-before.z);
+  sleeper.position.set(p.x,p.y-.30,p.z);
+  sleeper.rotation.y=Math.atan2(
+   after.x-before.x,
+   after.z-before.z
+  );
+
   sleeper.castShadow=true;
   sleeper.receiveShadow=true;
   trackGroup.add(sleeper);
@@ -645,17 +644,15 @@ function buildToyShop(){
   mat(0xb9a4a0)
  );
  floor.rotation.x=-Math.PI/2;
- floor.position.set(0,-7,200);
+ floor.position.set(0,-7,210);
  scene.add(floor);
  environment.push(floor);
 
- // Murs du magasin
  for(const x of [-35,35]){
   const wall=addBox(scene,x,5,210,1,25,total+80,0x8c5361);
   environment.push(wall);
  }
 
- // Plafond et poutres
  const ceiling=addBox(scene,0,18,210,70,1,total+80,0x26374d);
  environment.push(ceiling);
 
@@ -663,14 +660,12 @@ function buildToyShop(){
   const beam=addBox(scene,0,17,z,70,.5,.5,0xf5c400);
   environment.push(beam);
 
-  // Éclairage du magasin
   const light=new THREE.PointLight(0xffe6a8,1.3,25);
   light.position.set(0,15,z);
   scene.add(light);
   environment.push(light);
  }
 
- // Rayons remplis de jouets
  const colors=[0xc52c35,0x087849,0x3978bd,0xf5c400,0xb65acb];
 
  for(let z=8;z<total;z+=13){
@@ -697,7 +692,6 @@ function buildToyShop(){
   }
  }
 
- // Décorations du magasin
  for(let z=5;z<total;z+=30){
   const p=track(z);
   tree(p.x-20,-4,z,2);
@@ -738,13 +732,15 @@ function buildCart(){
  scene.add(cart);
 
  const body=new THREE.Mesh(
-  new THREE.BoxGeometry(2.1,.65,2.3),redMat
+  new THREE.BoxGeometry(2.1,.65,2.3),
+  redMat
  );
  body.position.y=.6;
  cart.add(body);
 
  const seat=new THREE.Mesh(
-  new THREE.BoxGeometry(1.5,.35,1.1),woodMat
+  new THREE.BoxGeometry(1.5,.35,1.1),
+  woodMat
  );
  seat.position.set(0,1.05,.15);
  cart.add(seat);
@@ -752,7 +748,8 @@ function buildCart(){
  for(const x of [-1.05,1.05]){
   for(const z of [-.75,.75]){
    const wheel=new THREE.Mesh(
-    new THREE.CylinderGeometry(.38,.38,.2,16),darkMat
+    new THREE.CylinderGeometry(.38,.38,.2,16),
+    darkMat
    );
    wheel.rotation.z=Math.PI/2;
    wheel.position.set(x,.35,z);
@@ -761,13 +758,15 @@ function buildCart(){
  }
 
  const present=new THREE.Mesh(
-  new THREE.BoxGeometry(.65,.65,.65),greenMat
+  new THREE.BoxGeometry(.65,.65,.65),
+  greenMat
  );
  present.position.set(0,1.55,-.25);
  cart.add(present);
 
  const ribbon=new THREE.Mesh(
-  new THREE.BoxGeometry(.12,.68,.68),goldMat
+  new THREE.BoxGeometry(.12,.68,.68),
+  goldMat
  );
  ribbon.position.copy(present.position);
  cart.add(ribbon);
@@ -780,15 +779,14 @@ function buildCart(){
 function addObstacle(z,index){
  const p=track(z);
  const group=new THREE.Group();
-
- // Les obstacles sont placés au milieu des rails.
  const obstacleType=index%3;
 
  if(obstacleType===0){
   addBox(group,0,.7,0,1.6,1.4,1.2,0xc52c35);
  }else if(obstacleType===1){
   const ball=new THREE.Mesh(
-   new THREE.SphereGeometry(.75,16,16),goldMat
+   new THREE.SphereGeometry(.75,16,16),
+   goldMat
   );
   ball.position.y=1;
   group.add(ball);
@@ -815,7 +813,8 @@ function buildStars(){
   const p=track(z);
 
   const star=new THREE.Mesh(
-   new THREE.OctahedronGeometry(.45),goldMat
+   new THREE.OctahedronGeometry(.45),
+   goldMat
   );
 
   star.position.set(p.x,p.y+1.8,p.z);
@@ -853,6 +852,11 @@ function buildLevel(){
 
  levelHud.textContent=level;
  updateCart();
+
+ // Placer immédiatement la caméra derrière la charette.
+ const p=track(0);
+ camera.position.set(p.x,p.y+5,-10);
+ camera.lookAt(p.x,p.y+1,8);
 }
 
 /* =========================
@@ -885,7 +889,6 @@ function update(){
 
  speed=THREE.MathUtils.clamp(speed,0,maxSpeed());
 
- // Saut
  if(jumpHeight>0||jumpVelocity>0){
   jumpHeight+=jumpVelocity;
   jumpVelocity-=.009;
@@ -899,7 +902,7 @@ function update(){
  progress+=speed;
  updateCart();
 
- // Collisions avec les obstacles
+ // Collision avec les obstacles.
  for(const o of obstacles){
   if(!o.hit&&Math.abs(o.z-progress)<1.8){
    if(jumpHeight<1.15){
@@ -910,7 +913,7 @@ function update(){
   }
  }
 
- // Étoiles
+ // Récupération des étoiles.
  for(const s of stars){
   if(!s.taken&&Math.abs(s.z-progress)<2){
    s.taken=true;
@@ -961,6 +964,7 @@ function showLevels(){
  for(let i=1;i<=100;i++){
   const locked=i>unlocked;
   const done=i<unlocked;
+
   html+=`
    <button class="level ${done?"done":""} ${i===unlocked?"current":""}"
     data-level="${i}" ${locked?"disabled":""}>
@@ -987,8 +991,6 @@ function startLevel(n){
  starsCount=0;
  jumpHeight=0;
  jumpVelocity=0;
- obstacles=[];
- stars=[];
  playing=true;
 
  percent.textContent=0;
@@ -996,8 +998,6 @@ function startLevel(n){
  screen.style.display="none";
 
  buildLevel();
-
- // Enregistrer le dernier niveau joué.
  saveCloudProgress();
 }
 
@@ -1060,7 +1060,9 @@ function animate(){
   const ahead=track(progress+5);
 
   const direction=new THREE.Vector3(
-   ahead.x-p.x,ahead.y-p.y,ahead.z-p.z
+   ahead.x-p.x,
+   ahead.y-p.y,
+   ahead.z-p.z
   ).normalize();
 
   const target=new THREE.Vector3(
@@ -1138,9 +1140,7 @@ showMenu();
 animate();
 
 restoreSession().then(()=>{
- if(currentUser){
-  showMenu();
- }
+ if(currentUser)showMenu();
 }).catch(error=>{
  console.error("Restauration de session impossible :",error);
 });
