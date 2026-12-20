@@ -81,8 +81,8 @@ import * as THREE from "three";
    CONFIGURATION ADMIN
 ========================================= */
 
-// Modifie ces deux valeurs pour choisir tes identifiants.
-// Attention : ces valeurs seront visibles dans le code public du site.
+// Configure ici un identifiant et un mot de passe
+// réservés au jeu. Ces valeurs sont visibles dans le code public.
 const ADMIN_EMAIL="pierrickpoitout@gmail.com";
 const ADMIN_PASSWORD="balade-en-charette";
 
@@ -104,13 +104,7 @@ let bonusUnlocked=false;
 function saveGame(){
  if(adminMode)return;
 
- const data={
-  version:2,
-  unlocked,
-  continueLevel,
-  totalStars,
-  bonusUnlocked
- };
+ const data={version:2,unlocked,continueLevel,totalStars,bonusUnlocked};
 
  try{
   localStorage.setItem(SAVE_KEY,JSON.stringify(data));
@@ -175,12 +169,7 @@ function showAdminLogin(){
 }
 
 function loginAdmin(){
- adminOriginalProgress={
-  unlocked,
-  continueLevel,
-  totalStars,
-  bonusUnlocked
- };
+ adminOriginalProgress={unlocked,continueLevel,totalStars,bonusUnlocked};
 
  adminMode=true;
  unlocked=100;
@@ -364,23 +353,24 @@ function smooth(a,b,t){
 }
 
 /* =========================================
-   PARCOURS BONUS : VIRAGES ET LOOPINGS
+   PARCOURS BONUS : VIRAGES, LOOPINGS
+   ET 52 BOSSES VERTICALES
 ========================================= */
 
 function bonusTrack(z){
  const t=THREE.MathUtils.clamp(z/total,0,1);
 
- // Plusieurs virages successifs sur toute la longueur.
+ // Virages successifs sur toute la longueur.
  let x=
   Math.sin(t*Math.PI*10)*10+
   Math.sin(t*Math.PI*19)*4+
   Math.sin(t*Math.PI*31)*1.8;
 
- // Deux loopings verticaux et des bosses.
  let y=4+
   Math.sin(t*Math.PI*8)*1.5+
   Math.sin(t*Math.PI*18)*.8;
 
+ // Deux loopings conservés.
  const loop1=.25;
  const loop2=.67;
  const loopWidth=.075;
@@ -398,8 +388,26 @@ function bonusTrack(z){
   }
  }
 
- // Grandes courbes supplémentaires dans la cour des camions.
+ // Grandes courbes supplémentaires.
  x+=Math.sin(t*Math.PI*6)*5;
+
+ // 52 bosses verticales réparties sur les 8 000 unités.
+ // Chaque bosse possède une montée et une descente progressives.
+ const bumpCount=52;
+ const bumpSpacing=total/(bumpCount+1);
+ const bumpRadius=bumpSpacing*.42;
+ const bumpHeight=4.5;
+
+ for(let i=1;i<=bumpCount;i++){
+  const center=i*bumpSpacing;
+  const distance=Math.abs(z-center);
+
+  if(distance<bumpRadius){
+   const q=distance/bumpRadius;
+   const shape=.5+.5*Math.cos(Math.PI*q);
+   y+=bumpHeight*shape;
+  }
+ }
 
  return {x,y,z};
 }
@@ -852,9 +860,9 @@ function buildLevel(){
   for(let i=0;i<9;i++)addTruck(4450+i*225,i);
   for(let i=0;i<7;i++)addFallingToy(4620+i*235,i);
 
-  // Obstacles supplémentaires sur le parcours bonus.
-  for(let i=0;i<24;i++){
-   const z=250+i*310;
+  // 50 obstacles supplémentaires répartis sur le bonus.
+  for(let i=0;i<50;i++){
+   const z=220+i*150;
    if(z<total-250)addObstacle(z,i+101);
   }
  }else{
