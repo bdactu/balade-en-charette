@@ -31,7 +31,7 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 .accountCode{letter-spacing:7px;text-align:center;font-size:23px;font-weight:bold}
 @media(max-width:700px){
  #mobile{display:flex}
- #help{bottom:120px;font-size:11px}
+ #help{bottom:120px;font-size:11px;max-width:95%;line-height:1.5}
  #levels{grid-template-columns:repeat(4,1fr)}
  .info{font-size:11px;padding:8px}
  #accountButton{top:62px;right:10px;font-size:11px;padding:8px 10px}
@@ -48,7 +48,7 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 </div>
 
 <button id="accountButton">👤 COMPTE</button>
-<div id="help">↑ Accélérer · ↓ Freiner · ESPACE : sauter · R : recommencer</div>
+<div id="help">↑ Accélérer · ↓ Freiner · ESPACE : sauter · R : recommencer · ← → : tourner la vue</div>
 
 <div id="mobile">
  <button id="accelerate">▲</button>
@@ -88,6 +88,8 @@ let cloudUnlocked=1;
 let cloudLastLevel=1;
 let cloudStars=0;
 let saveQueue=Promise.resolve();
+let authBusy=false;
+let sessionRestorePromise=Promise.resolve();
 
 let verificationUserId=null;
 let verificationPhrase=null;
@@ -107,14 +109,70 @@ function showAccountMessage(message,isError=false){
 }
 
 function friendlyError(error){
- if(error?.code===401)return "Identifiants incorrects ou session expirée.";
- if(error?.code===403)return "Accès refusé. Vérifie les permissions de la table Progression.";
- if(error?.code===404)return "La ligne de progression n'existe pas encore.";
- if(error?.code===409)return "Ce compte existe déjà. Essaie de te connecter.";
- if(error?.type==="user_invalid_token")return "Le code est incorrect ou a expiré. Demande un nouveau code.";
- if(error?.type==="user_email_already_verified")return "Cette adresse e-mail est déjà vérifiée.";
- if(error?.type==="general_rate_limit_exceeded")return "Trop de tentatives. Attends avant de recommencer.";
+ if(error?.type==="user_session_already_exists"){
+  return "Une ancienne session est encore active. Réessaie de te connecter.";
+ }
+
+ if(error?.type==="user_invalid_credentials"){
+  return "Adresse e-mail ou mot de passe incorrect.";
+ }
+
+ if(error?.type==="user_invalid_token"){
+  return "Le code est incorrect ou a expiré. Demande un nouveau code.";
+ }
+
+ if(error?.type==="user_email_already_verified"){
+  return "Cette adresse e-mail est déjà vérifiée.";
+ }
+
+ if(error?.type==="general_rate_limit_exceeded"){
+  return "Trop de tentatives. Attends avant de recommencer.";
+ }
+
+ if(error?.code===401){
+  return "Erreur d'authentification Appwrite : "+
+   (error?.type||error?.message||"session non reconnue.");
+ }
+
+ if(error?.code===403){
+  return "Accès refusé. Vérifie les permissions de la table Progression.";
+ }
+
+ if(error?.code===404){
+  return "La ligne de progression n'existe pas encore.";
+ }
+
+ if(error?.code===409){
+  return "Ce compte existe déjà. Essaie de te connecter.";
+ }
+
  return error?.message||"Une erreur inconnue est survenue.";
+}
+
+/* =========================
+   GESTION DES SESSIONS
+========================= */
+
+async function removeCurrentSession(){
+ try{
+  await account.deleteSession({sessionId:"current"});
+  return true;
+ }catch(error){
+  if(error?.code===401)return false;
+  throw error;
+ }
+}
+
+async function prepareFreshSession(){
+ try{
+  await account.get();
+
+  // Une session est encore active : on la ferme.
+  await removeCurrentSession();
+
+ }catch(error){
+  if(error?.code!==401)throw error;
+ }
 }
 
 async function loadCloudProgress(user){
@@ -153,9 +211,10 @@ async function loadCloudProgress(user){
   unlocked=cloudUnlocked;
   continueLevel=Math.min(cloudLastLevel,unlocked);
   totalStars=cloudStars;
+  starsCount=0;
 
   cloudProgressReady=true;
-  starText.textContent=starsCount;
+  starText.textContent=totalStars;
 
   return true;
 
@@ -198,11 +257,109 @@ function saveCloudProgress(){
 }
 
 /* =========================
+   CONNEXION ET INSCRIPTION
+========================= */
+
+async function loginAccount(email,password){
+ await sessionRestorePromise;
+
+ email=email.trim();
+
+ // Éviter de conserver une ancienne session Appwrite.
+ await prepareFreshSession();
+
+ try{
+  await account.createEmailPasswordSession({
+   email,
+   password
+  });
+ }catch(error){
+  if(error?.type!=="user_session_already_exists")throw error;
+
+  await removeCurrentSession();
+
+  await account.createEmailPasswordSession({
+   email,
+   password
+  });
+ }
+
+ currentUser=await account.get();
+
+ await loadCloudProgress(currentUser);
+
+ return currentUser;
+}
+
+async function createAccount(name,email,password){
+ await sessionRestorePromise;
+
+ await prepareFreshSession();
+
+ await account.create({
+  userId:Appwrite.ID.unique(),
+  name,
+  email:email.trim(),
+  password
+ });
+
+ try{
+  await account.createEmailPasswordSession({
+   email:email.trim(),
+   password
+  });
+ }catch(error){
+  if(error?.type!=="user_session_already_exists")throw error;
+
+  await removeCurrentSession();
+
+  await account.createEmailPasswordSession({
+   email:email.trim(),
+   password
+  });
+ }
+
+ currentUser=await account.get();
+
+ await loadCloudProgress(currentUser);
+}
+
+async function logoutAccount(){
+ await saveQueue;
+
+ try{
+  await account.deleteSession({sessionId:"current"});
+ }catch(error){
+  if(error?.code!==401)throw error;
+ }
+
+ currentUser=null;
+ cloudProgressReady=false;
+ cloudUnlocked=1;
+ cloudLastLevel=1;
+ cloudStars=0;
+
+ verificationUserId=null;
+ verificationPhrase=null;
+
+ unlocked=1;
+ continueLevel=1;
+ totalStars=0;
+ starsCount=0;
+
+ starText.textContent=0;
+
+ showMenu();
+}
+
+/* =========================
    VÉRIFICATION DE L'EMAIL
 ========================= */
 
 async function sendVerificationCode(){
- if(!currentUser)throw new Error("Connecte-toi pour vérifier ton adresse e-mail.");
+ if(!currentUser){
+  throw new Error("Connecte-toi pour vérifier ton adresse e-mail.");
+ }
 
  if(currentUser.emailVerification){
   showAccountMessage("Ton adresse e-mail est déjà vérifiée.");
@@ -220,10 +377,11 @@ async function sendVerificationCode(){
  if(area)area.style.display="block";
 
  const phraseText=document.getElementById("verificationPhrase");
+
  if(phraseText){
   phraseText.textContent=verificationPhrase
-   ? "Phrase de sécurité : "+verificationPhrase
-   : "Un code à 6 chiffres vient d'être envoyé à ton adresse e-mail.";
+   ?"Phrase de sécurité : "+verificationPhrase
+   :"Un code à 6 chiffres vient d'être envoyé à ton adresse e-mail.";
  }
 
  showAccountMessage("Code envoyé ! Consulte ta boîte e-mail.");
@@ -259,6 +417,7 @@ async function confirmVerificationCode(){
   });
 
   currentUser=await account.get();
+
   verificationUserId=null;
   verificationPhrase=null;
 
@@ -271,46 +430,6 @@ async function confirmVerificationCode(){
  }finally{
   if(button)button.disabled=false;
  }
-}
-
-async function loginAccount(email,password){
- await account.createEmailPasswordSession({email,password});
- currentUser=await account.get();
- await loadCloudProgress(currentUser);
-}
-
-async function createAccount(name,email,password){
- await account.create({
-  userId:Appwrite.ID.unique(),
-  name,
-  email,
-  password
- });
-
- await account.createEmailPasswordSession({email,password});
- currentUser=await account.get();
- await loadCloudProgress(currentUser);
-}
-
-async function logoutAccount(){
- await saveQueue;
- await account.deleteSession({sessionId:"current"});
-
- currentUser=null;
- cloudProgressReady=false;
- cloudUnlocked=1;
- cloudLastLevel=1;
- cloudStars=0;
- verificationUserId=null;
- verificationPhrase=null;
-
- unlocked=1;
- continueLevel=1;
- totalStars=0;
- starsCount=0;
- starText.textContent=0;
-
- showMenu();
 }
 
 /* =========================
@@ -367,15 +486,19 @@ function showAccountScreen(){
  document.getElementById("accountBack").onclick=showMenu;
 
  document.getElementById("loginButton").onclick=async()=>{
+  if(authBusy)return;
+  authBusy=true;
+
+  const button=document.getElementById("loginButton");
   const email=document.getElementById("loginEmail").value.trim();
   const password=document.getElementById("loginPassword").value;
 
   if(!email||!password){
    showAccountMessage("Remplis ton adresse e-mail et ton mot de passe.",true);
+   authBusy=false;
    return;
   }
 
-  const button=document.getElementById("loginButton");
   button.disabled=true;
   showAccountMessage("Connexion en cours…");
 
@@ -383,29 +506,36 @@ function showAccountScreen(){
    await loginAccount(email,password);
    showAccountScreen();
   }catch(error){
-   console.error(error);
+   console.error("Erreur de connexion :",error);
    showAccountMessage(friendlyError(error),true);
   }finally{
-   button.disabled=false;
+   authBusy=false;
+   const currentButton=document.getElementById("loginButton");
+   if(currentButton)currentButton.disabled=false;
   }
  };
 
  document.getElementById("registerButton").onclick=async()=>{
+  if(authBusy)return;
+  authBusy=true;
+
+  const button=document.getElementById("registerButton");
   const name=document.getElementById("registerName").value.trim();
   const email=document.getElementById("registerEmail").value.trim();
   const password=document.getElementById("registerPassword").value;
 
   if(!email||!password){
    showAccountMessage("Renseigne ton adresse e-mail et ton mot de passe.",true);
+   authBusy=false;
    return;
   }
 
   if(password.length<8){
    showAccountMessage("Le mot de passe doit contenir au moins 8 caractères.",true);
+   authBusy=false;
    return;
   }
 
-  const button=document.getElementById("registerButton");
   button.disabled=true;
   showAccountMessage("Création du compte en cours…");
 
@@ -417,10 +547,12 @@ function showAccountScreen(){
     await sendVerificationCode();
    }
   }catch(error){
-   console.error(error);
+   console.error("Erreur d'inscription :",error);
    showAccountMessage(friendlyError(error),true);
   }finally{
-   button.disabled=false;
+   authBusy=false;
+   const currentButton=document.getElementById("registerButton");
+   if(currentButton)currentButton.disabled=false;
   }
  };
 
@@ -433,25 +565,30 @@ function showAccountScreen(){
   document.getElementById("accountStars").textContent=totalStars;
 
   const verified=!!currentUser.emailVerification;
+
   document.getElementById("verificationStatus").textContent=
    verified?"📧 Adresse e-mail vérifiée":"⚠️ Adresse e-mail non vérifiée";
 
   if(!verified){
    document.getElementById("verificationArea").style.display="block";
+
    document.getElementById("verificationPhrase").textContent=
-    verificationPhrase?"Phrase de sécurité : "+verificationPhrase:
-    "Demande un code pour vérifier ton adresse e-mail.";
+    verificationPhrase
+     ?"Phrase de sécurité : "+verificationPhrase
+     :"Demande un code pour vérifier ton adresse e-mail.";
 
    document.getElementById("sendCodeButton").onclick=async()=>{
     const button=document.getElementById("sendCodeButton");
     button.disabled=true;
+
     try{
      await sendVerificationCode();
     }catch(error){
      console.error(error);
      showAccountMessage(friendlyError(error),true);
     }finally{
-     button.disabled=false;
+     const currentButton=document.getElementById("sendCodeButton");
+     if(currentButton)currentButton.disabled=false;
     }
    };
 
@@ -461,10 +598,19 @@ function showAccountScreen(){
   }
 
   document.getElementById("logoutButton").onclick=async()=>{
+   if(authBusy)return;
+   authBusy=true;
+
+   const button=document.getElementById("logoutButton");
+   button.disabled=true;
+
    try{
     await logoutAccount();
    }catch(error){
+    console.error("Erreur de déconnexion :",error);
     showAccountMessage(friendlyError(error),true);
+   }finally{
+    authBusy=false;
    }
   };
  }
@@ -479,6 +625,10 @@ async function restoreSession(){
  }catch(error){
   currentUser=null;
   cloudProgressReady=false;
+
+  if(error?.code!==401){
+   console.error("Restauration de session impossible :",error);
+  }
  }
 }
 
@@ -538,6 +688,12 @@ let environment=[];
 let trackGroup=null;
 let cart;
 
+// Angle supplémentaire de la caméra.
+// 0 = vue habituelle derrière la charette.
+let cameraOrbit=0;
+const CAMERA_ROTATION_SPEED=.035;
+const CAMERA_DISTANCE=9;
+
 const levelHud=document.getElementById("levelHud");
 const percent=document.getElementById("percent");
 const starText=document.getElementById("stars");
@@ -571,7 +727,6 @@ function maxSpeed(){
 function track(z){
  const d=difficulty();
 
- // Virages classiques et enchaînements en S.
  let x=
   Math.sin(z*(.012+d*.006))*(7+d*8)+
   Math.sin(z*(.027+d*.012))*2+
@@ -583,7 +738,6 @@ function track(z){
   Math.sin(z*.023)*.6+
   Math.sin(z*.015)*d*1.3;
 
- // Virages plus serrés à plusieurs endroits du parcours.
  const turn1=total*.19;
  const turn2=total*.55;
  const turn3=total*.82;
@@ -597,8 +751,6 @@ function track(z){
  x+=Math.sin((z-turn3)*.08)*3.5*
    Math.exp(-Math.pow((z-turn3)/12,2));
 
- // Loopings verticaux circulaires.
- // Le déplacement horizontal accompagne la boucle.
  const loopCenters=[
   total*.36,
   total*.72
@@ -614,7 +766,6 @@ function track(z){
   if(z>=start&&z<=end){
    const t=(z-start)/loopWidth;
    const angle=t*Math.PI*2;
-
    const fade=Math.sin(Math.PI*t);
 
    x+=Math.sin(angle)*loopRadius*fade;
@@ -690,10 +841,12 @@ function addBox(parent,x,y,z,w,h,d,color){
   new THREE.BoxGeometry(w,h,d),
   mat(color)
  );
+
  mesh.position.set(x,y,z);
  mesh.castShadow=true;
  mesh.receiveShadow=true;
  parent.add(mesh);
+
  return mesh;
 }
 
@@ -704,6 +857,7 @@ function tree(x,y,z,size=1){
   new THREE.CylinderGeometry(.15,.2,.7,8),
   woodMat
  );
+
  trunk.position.y=.35;
  group.add(trunk);
 
@@ -712,6 +866,7 @@ function tree(x,y,z,size=1){
    new THREE.ConeGeometry(size*(.55-i*.09),size*.75,8),
    greenMat
   );
+
   cone.position.y=.8+i*.55;
   group.add(cone);
  }
@@ -720,6 +875,7 @@ function tree(x,y,z,size=1){
   new THREE.SphereGeometry(.12,8,8),
   goldMat
  );
+
  star.position.y=size*2.15;
  group.add(star);
 
@@ -750,7 +906,6 @@ function buildTrack(){
    after.z-before.z
   ).normalize();
 
-  // Vecteur latéral perpendiculaire à la voie.
   let lateral=new THREE.Vector3(
    tangent.z,0,-tangent.x
   ).normalize();
@@ -787,7 +942,6 @@ function buildTrack(){
   trackGroup.add(rail);
  }
 
- // Traverses orientées avec la pente et les virages.
  for(let z=0;z<total;z+=2){
   const p=track(z);
   const before=track(Math.max(0,z-.5));
@@ -836,6 +990,7 @@ function buildToyShop(){
   new THREE.PlaneGeometry(180,total+100),
   mat(0xb9a4a0)
  );
+
  floor.rotation.x=-Math.PI/2;
  floor.position.set(0,-7,210);
  scene.add(floor);
@@ -875,6 +1030,7 @@ function buildToyShop(){
      new THREE.BoxGeometry(.55,.55,.55),
      mat(colors[(i+Math.floor(z))%colors.length])
     );
+
     toy.position.set(-1.8+i*.9,1.5,0);
     shelf.add(toy);
    }
@@ -904,6 +1060,7 @@ function buildChristmasOutside(){
   new THREE.PlaneGeometry(500,500),
   snowMat
  );
+
  ground.rotation.x=-Math.PI/2;
  ground.position.y=-8;
  scene.add(ground);
@@ -928,6 +1085,7 @@ function buildCart(){
   new THREE.BoxGeometry(2.1,.65,2.3),
   redMat
  );
+
  body.position.y=.6;
  cart.add(body);
 
@@ -935,6 +1093,7 @@ function buildCart(){
   new THREE.BoxGeometry(1.5,.35,1.1),
   woodMat
  );
+
  seat.position.set(0,1.05,.15);
  cart.add(seat);
 
@@ -944,6 +1103,7 @@ function buildCart(){
     new THREE.CylinderGeometry(.38,.38,.2,16),
     darkMat
    );
+
    wheel.rotation.z=Math.PI/2;
    wheel.position.set(x,.35,z);
    cart.add(wheel);
@@ -954,6 +1114,7 @@ function buildCart(){
   new THREE.BoxGeometry(.65,.65,.65),
   greenMat
  );
+
  present.position.set(0,1.55,-.25);
  cart.add(present);
 
@@ -961,6 +1122,7 @@ function buildCart(){
   new THREE.BoxGeometry(.12,.68,.68),
   goldMat
  );
+
  ribbon.position.copy(present.position);
  cart.add(ribbon);
 }
@@ -981,6 +1143,7 @@ function addObstacle(z,index){
    new THREE.SphereGeometry(.75,16,16),
    goldMat
   );
+
   ball.position.y=1;
   group.add(ball);
  }else{
@@ -1047,6 +1210,7 @@ function buildLevel(){
  updateCart();
 
  const p=track(0);
+ cameraOrbit=0;
  camera.position.set(p.x,p.y+5,-10);
  camera.lookAt(p.x,p.y+1,8);
 }
@@ -1065,7 +1229,6 @@ function updateCart(){
 
  cart.position.set(p.x,p.y+jumpHeight,p.z);
 
- // La charette suit la direction réelle des rails.
  cart.rotation.order="YXZ";
  cart.rotation.y=Math.atan2(dx,dz);
  cart.rotation.x=-Math.atan2(dy,Math.hypot(dx,dz));
@@ -1108,6 +1271,7 @@ function update(){
     endLevel(false);
     return;
    }
+
    o.hit=true;
   }
  }
@@ -1189,6 +1353,7 @@ function startLevel(n){
  starsCount=0;
  jumpHeight=0;
  jumpVelocity=0;
+ cameraOrbit=0;
  playing=true;
 
  percent.textContent=0;
@@ -1222,6 +1387,7 @@ function endLevel(won){
   document.getElementById("next").onclick=()=>{
    startLevel(final?1:level+1);
   };
+
   document.getElementById("levelsButton").onclick=showLevels;
 
   saveCloudProgress();
@@ -1245,8 +1411,41 @@ function endLevel(won){
 }
 
 /* =========================
-   CAMÉRA
+   CAMÉRA ORIENTABLE
 ========================= */
+
+function updateCamera(){
+ const p=track(progress);
+ const ahead=track(Math.min(total,progress+5));
+
+ const direction=new THREE.Vector3(
+  ahead.x-p.x,
+  ahead.y-p.y,
+  ahead.z-p.z
+ ).normalize();
+
+ // Orientation naturelle du parcours.
+ const trackYaw=Math.atan2(direction.x,direction.z);
+
+ // Ajout de l'angle contrôlé avec les flèches.
+ const viewYaw=trackYaw+cameraOrbit;
+
+ // Position orbitale autour de la charette.
+ const target=new THREE.Vector3(
+  p.x-Math.sin(viewYaw)*CAMERA_DISTANCE,
+  p.y+5+jumpHeight*.35,
+  p.z-Math.cos(viewYaw)*CAMERA_DISTANCE
+ );
+
+ camera.position.lerp(target,.12);
+
+ // La caméra regarde toujours la charette et le parcours.
+ camera.lookAt(
+  p.x+direction.x*1.5,
+  p.y+1.2+jumpHeight*.3,
+  p.z+direction.z*1.5
+ );
+}
 
 function animate(){
  requestAnimationFrame(animate);
@@ -1255,25 +1454,19 @@ function animate(){
   update();
 
   if(playing){
-   const p=track(progress);
-   const ahead=track(Math.min(total,progress+5));
+   // Rotation libre de la caméra.
+   if(keys.ArrowLeft){
+    cameraOrbit-=CAMERA_ROTATION_SPEED;
+   }
 
-   const direction=new THREE.Vector3(
-    ahead.x-p.x,
-    ahead.y-p.y,
-    ahead.z-p.z
-   ).normalize();
+   if(keys.ArrowRight){
+    cameraOrbit+=CAMERA_ROTATION_SPEED;
+   }
 
-   const target=new THREE.Vector3(
-    p.x-direction.x*9,
-    p.y+5+jumpHeight*.35,
-    p.z-direction.z*9
-   );
+   // Garder un angle raisonnable numériquement.
+   cameraOrbit=(cameraOrbit+Math.PI*2)%(Math.PI*2);
 
-   camera.position.lerp(target,.09);
-   camera.lookAt(
-    p.x,p.y+1.2+jumpHeight*.3,p.z+8
-   );
+   updateCamera();
 
    stars.forEach(s=>{
     if(s.mesh.visible)s.mesh.rotation.y+=.04;
@@ -1289,7 +1482,15 @@ function animate(){
 ========================= */
 
 document.addEventListener("keydown",e=>{
- if(["ArrowUp","ArrowDown"," "].includes(e.key))e.preventDefault();
+ if([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  " "
+ ].includes(e.key)){
+  e.preventDefault();
+ }
 
  keys[e.key]=true;
 
@@ -1305,7 +1506,15 @@ document.addEventListener("keydown",e=>{
 
 document.addEventListener("keyup",e=>{
  keys[e.key]=false;
- if(e.code==="Space")jumpPressed=false;
+
+ if(e.code==="Space"){
+  jumpPressed=false;
+ }
+});
+
+window.addEventListener("blur",()=>{
+ keys={};
+ jumpPressed=false;
 });
 
 function mobileButton(id,key){
@@ -1318,9 +1527,17 @@ function mobileButton(id,key){
   else keys[key]=true;
  });
 
- button.addEventListener("pointerup",()=>keys[key]=false);
- button.addEventListener("pointerleave",()=>keys[key]=false);
- button.addEventListener("pointercancel",()=>keys[key]=false);
+ button.addEventListener("pointerup",()=>{
+  keys[key]=false;
+ });
+
+ button.addEventListener("pointerleave",()=>{
+  keys[key]=false;
+ });
+
+ button.addEventListener("pointercancel",()=>{
+  keys[key]=false;
+ });
 }
 
 mobileButton("accelerate","ArrowUp");
@@ -1341,12 +1558,12 @@ buildCart();
 showMenu();
 animate();
 
-restoreSession().then(()=>{
- if(currentUser)showMenu();
-}).catch(error=>{
- console.error("Restauration de session impossible :",error);
+// La restauration est terminée avant toute nouvelle connexion.
+sessionRestorePromise=restoreSession().then(()=>{
+ if(currentUser){
+  showMenu();
+ }
 });
-
 </script>
 </body>
 </html>
