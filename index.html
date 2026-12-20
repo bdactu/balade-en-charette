@@ -3,55 +3,52 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cart Ride - Christmas Event</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Christmas Cart Ride</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;overflow:hidden;font-family:Arial;background:#07172b;color:white}
 canvas{display:block}
-#hud{position:fixed;top:15px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none;gap:8px}
+#hud{position:fixed;top:15px;left:15px;right:15px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .info{background:#102b46dd;border:1px solid #ffffff55;padding:11px 15px;border-radius:12px;font-weight:bold}
 #help{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#102b46dd;padding:12px 18px;border-radius:12px;text-align:center;font-size:13px}
-#screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#061426cc;text-align:center;padding:20px}
+#screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#061426cc;text-align:center;padding:20px;z-index:5}
 #panel{max-width:480px;background:linear-gradient(145deg,#17476c,#09233d);border:2px solid #ffffff77;border-radius:22px;padding:30px;box-shadow:0 15px 50px #0008}
 h1{font-size:clamp(28px,6vw,45px);margin:0 0 12px}
 button{border:0;border-radius:12px;background:#f5c400;color:#17283b;font-weight:bold;font-size:18px;padding:14px 28px;cursor:pointer}
-button:hover{filter:brightness(1.1)}
-#mobile{position:fixed;bottom:65px;left:0;right:0;display:none;justify-content:center;gap:15px}
+#mobile{position:fixed;bottom:65px;left:0;right:0;display:none;justify-content:center;gap:15px;z-index:3}
 #mobile button{width:75px;height:55px;padding:5px}
 @media(max-width:700px){#mobile{display:flex}#help{bottom:130px;font-size:11px}}
 </style>
 </head>
 <body>
+
 <div id="hud">
  <div class="info">🎄 CHRISTMAS CART RIDE</div>
  <div class="info">🚩 <span id="percent">0</span>%</div>
  <div class="info">⭐ <span id="stars">0</span></div>
 </div>
 
-<div id="help">↑ Accélérer · ↓ Freiner · ESPACE : klaxon · R : recommencer</div>
+<div id="help">↑ Accélérer · ↓ Freiner · ESPACE : sauter · R : recommencer</div>
 
 <div id="mobile">
  <button id="accelerate">▲</button>
  <button id="brake">▼</button>
+ <button id="jump">⬆</button>
 </div>
 
 <div id="screen">
  <div id="panel">
   <h1>🎄 Christmas Cart Ride</h1>
   <h2>❄️ Événement de Noël ❄️</h2>
-  <p>Monte dans ta charette et termine le parcours de Noël !</p>
-  <p>Attention aux obstacles et aux passages difficiles !</p>
+  <p>Monte dans ta charette et termine le parcours !</p>
+  <p>Saute au bon moment pour franchir les obstacles.</p>
   <button id="play">JOUER</button>
  </div>
 </div>
 
 <script type="importmap">
-{
- "imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
- }
-}
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
 </script>
 
 <script type="module">
@@ -69,12 +66,12 @@ renderer.shadowMap.enabled=true;
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xdff5ff,0x40516a,2));
-const sun=new THREE.DirectionalLight(0xffffff,2.2);
+const sun=new THREE.DirectionalLight(0xffffff,2);
 sun.position.set(-20,40,25);
 sun.castShadow=true;
 scene.add(sun);
 
-const mat=(color,roughness=.8)=>new THREE.MeshStandardMaterial({color,roughness});
+const mat=c=>new THREE.MeshStandardMaterial({color:c});
 const snowMat=mat(0xeaf7ff);
 const railMat=mat(0x525d69);
 const woodMat=mat(0x76513a);
@@ -83,15 +80,11 @@ const greenMat=mat(0x087849);
 const goldMat=mat(0xf5c400);
 const darkMat=mat(0x202c38);
 
-const ground=new THREE.Mesh(
- new THREE.PlaneGeometry(500,500),
- mat(0xeaf5fa)
-);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),snowMat);
 ground.rotation.x=-Math.PI/2;
 ground.position.y=-8;
 scene.add(ground);
 
-// Parcours : succession de virages et de variations de hauteur.
 function track(z){
  return {
   x:Math.sin(z*.012)*7+Math.sin(z*.027)*2,
@@ -105,37 +98,27 @@ const trackGroup=new THREE.Group();
 scene.add(trackGroup);
 
 function cylinderBetween(a,b,r,material){
- const direction=new THREE.Vector3().subVectors(b,a);
- const mesh=new THREE.Mesh(
-  new THREE.CylinderGeometry(r,r,direction.length(),8),
-  material
- );
+ const d=new THREE.Vector3().subVectors(b,a);
+ const mesh=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),material);
  mesh.position.copy(a).add(b).multiplyScalar(.5);
- mesh.quaternion.setFromUnitVectors(
-  new THREE.Vector3(0,1,0),direction.normalize()
- );
+ mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
  mesh.castShadow=true;
  trackGroup.add(mesh);
 }
 
 for(let z=0;z<total;z+=2){
- const p=track(z);
- const next=track(z+2);
-
- // Traverses
- const sleeper=new THREE.Mesh(
-  new THREE.BoxGeometry(3.1,.22,.55),woodMat
- );
+ const p=track(z),n=track(z+2);
+ const sleeper=new THREE.Mesh(new THREE.BoxGeometry(3.1,.22,.55),woodMat);
  sleeper.position.set(p.x,p.y-.35,p.z);
- sleeper.rotation.y=Math.atan2(next.x-p.x,2);
- sleeper.castShadow=true;
+ sleeper.rotation.y=Math.atan2(n.x-p.x,2);
  trackGroup.add(sleeper);
 
- // Rails
  for(const side of [-1,1]){
-  const a=new THREE.Vector3(p.x+side*.95,p.y,p.z);
-  const b=new THREE.Vector3(next.x+side*.95,next.y,next.z);
-  cylinderBetween(a,b,.12,railMat);
+  cylinderBetween(
+   new THREE.Vector3(p.x+side*.95,p.y,p.z),
+   new THREE.Vector3(n.x+side*.95,n.y,n.z),
+   .12,railMat
+  );
  }
 }
 
@@ -143,65 +126,45 @@ for(let z=0;z<total;z+=2){
 const cart=new THREE.Group();
 scene.add(cart);
 
-const body=new THREE.Mesh(
- new THREE.BoxGeometry(2.1,.65,2.3),redMat
-);
+const body=new THREE.Mesh(new THREE.BoxGeometry(2.1,.65,2.3),redMat);
 body.position.y=.6;
-body.castShadow=true;
 cart.add(body);
 
-const seat=new THREE.Mesh(
- new THREE.BoxGeometry(1.5,.35,1.1),woodMat
-);
+const seat=new THREE.Mesh(new THREE.BoxGeometry(1.5,.35,1.1),woodMat);
 seat.position.set(0,1.05,.15);
 cart.add(seat);
 
-// Roues
 for(const x of [-1.05,1.05]){
  for(const z of [-.75,.75]){
-  const wheel=new THREE.Mesh(
-   new THREE.CylinderGeometry(.38,.38,.2,16),
-   darkMat
-  );
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.2,16),darkMat);
   wheel.rotation.z=Math.PI/2;
   wheel.position.set(x,.35,z);
   cart.add(wheel);
  }
 }
 
-// Petit cadeau dans la charette
-const present=new THREE.Mesh(
- new THREE.BoxGeometry(.65,.65,.65),greenMat
-);
+const present=new THREE.Mesh(new THREE.BoxGeometry(.65,.65,.65),greenMat);
 present.position.set(0,1.55,-.25);
 cart.add(present);
 
-const ribbon=new THREE.Mesh(
- new THREE.BoxGeometry(.12,.68,.68),goldMat
-);
+const ribbon=new THREE.Mesh(new THREE.BoxGeometry(.12,.68,.68),goldMat);
 ribbon.position.copy(present.position);
 cart.add(ribbon);
 
-// Sapins décoratifs
+// Sapins
 function tree(x,y,z,size=1){
  const group=new THREE.Group();
- const trunk=new THREE.Mesh(
-  new THREE.CylinderGeometry(.15,.2,.7,8),woodMat
- );
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,.7,8),woodMat);
  trunk.position.y=.35;
  group.add(trunk);
 
  for(let i=0;i<3;i++){
-  const cone=new THREE.Mesh(
-   new THREE.ConeGeometry(size*(.55-i*.09),size*.75,8),
-   greenMat
-  );
+  const cone=new THREE.Mesh(new THREE.ConeGeometry(size*(.55-i*.09),size*.75,8),greenMat);
   cone.position.y=.8+i*.55;
   group.add(cone);
  }
- const star=new THREE.Mesh(
-  new THREE.SphereGeometry(.12,8,8),goldMat
- );
+
+ const star=new THREE.Mesh(new THREE.SphereGeometry(.12,8,8),goldMat);
  star.position.y=size*2.15;
  group.add(star);
  group.position.set(x,y,z);
@@ -214,59 +177,41 @@ for(let z=0;z<total;z+=12){
  tree(p.x+9,p.y-4,z,1.8);
 }
 
-// Obstacles de Noël sur le parcours
+// Obstacles
 const obstacles=[];
+
 function addObstacle(z,type){
  const p=track(z);
  const group=new THREE.Group();
 
- if(type==="gate"){
-  const poleMat=mat(0xc52c35);
-  for(const x of [-1.25,1.25]){
-   const pole=new THREE.Mesh(
-    new THREE.BoxGeometry(.25,2.6,.25),poleMat
-   );
-   pole.position.set(x,1.3,0);
-   group.add(pole);
-  }
-  const bar=new THREE.Mesh(
-   new THREE.BoxGeometry(2.7,.3,.3),goldMat
-  );
-  bar.position.y=2.6;
-  group.add(bar);
- }else if(type==="block"){
-  const block=new THREE.Mesh(
-   new THREE.BoxGeometry(1.5,1.3,1.2),redMat
-  );
+ if(type==="block"){
+  const block=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.3,1.2),redMat);
   block.position.y=.65;
   group.add(block);
  }else{
-  const ball=new THREE.Mesh(
-   new THREE.SphereGeometry(.65,16,16),goldMat
-  );
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(.65,16,16),goldMat);
   ball.position.y=1.1;
   group.add(ball);
  }
+
  group.position.set(p.x,p.y-.15,p.z);
  scene.add(group);
  obstacles.push({group,z,type,hit:false});
 }
+
 addObstacle(65,"block");
-addObstacle(105,"gate");
+addObstacle(105,"ball");
 addObstacle(155,"block");
 addObstacle(205,"ball");
-addObstacle(260,"gate");
-addObstacle(320,"block");
-addObstacle(370,"ball");
+addObstacle(260,"block");
+addObstacle(320,"ball");
+addObstacle(370,"block");
 
-// Étoiles à collecter
+// Étoiles
 const stars=[];
 for(let z=25;z<total;z+=28){
  const p=track(z);
- const star=new THREE.Mesh(
-  new THREE.OctahedronGeometry(.45),
-  goldMat
- );
+ const star=new THREE.Mesh(new THREE.OctahedronGeometry(.45),goldMat);
  star.position.set(p.x,p.y+1.8,p.z);
  scene.add(star);
  stars.push({mesh:star,z,taken:false});
@@ -276,28 +221,17 @@ for(let z=25;z<total;z+=28){
 const snowGeometry=new THREE.BufferGeometry();
 const snowPositions=[];
 for(let i=0;i<700;i++){
- snowPositions.push(
-  (Math.random()-.5)*100,
-  Math.random()*45,
-  Math.random()*total
- );
+ snowPositions.push((Math.random()-.5)*100,Math.random()*45,Math.random()*total);
 }
-snowGeometry.setAttribute(
- "position",new THREE.Float32BufferAttribute(snowPositions,3)
-);
-const snow=new THREE.Points(
- snowGeometry,
- new THREE.PointsMaterial({color:0xffffff,size:.18})
-);
+snowGeometry.setAttribute("position",new THREE.Float32BufferAttribute(snowPositions,3));
+const snow=new THREE.Points(snowGeometry,new THREE.PointsMaterial({color:0xffffff,size:.18}));
 scene.add(snow);
 
-// État du jeu
-let progress=0;
-let speed=0;
-let starsCount=0;
-let playing=false;
-let crashed=false;
+// Variables du jeu
+let progress=0,speed=0,starsCount=0,playing=false;
+let jumpHeight=0,jumpVelocity=0;
 let keys={};
+let jumpPressed=false;
 
 const percent=document.getElementById("percent");
 const starText=document.getElementById("stars");
@@ -307,20 +241,31 @@ function reset(){
  progress=0;
  speed=0;
  starsCount=0;
- crashed=false;
+ jumpHeight=0;
+ jumpVelocity=0;
  playing=true;
- for(const o of obstacles)o.hit=false;
- for(const s of stars)s.taken=false;
+
+ obstacles.forEach(o=>o.hit=false);
+ stars.forEach(s=>{s.taken=false;s.mesh.visible=true});
+
+ percent.textContent=0;
+ starText.textContent=0;
  screen.style.display="none";
  updateCart();
+}
+
+function jump(){
+ if(!playing)return;
+ if(jumpHeight<=0.01){
+  jumpVelocity=.19;
+ }
 }
 
 function updateCart(){
  const p=track(progress);
  const ahead=track(progress+1);
- cart.position.set(p.x,p.y,p.z);
+ cart.position.set(p.x,p.y+jumpHeight,p.z);
  cart.rotation.y=Math.atan2(ahead.x-p.x,ahead.z-p.z);
- cart.rotation.z=0;
 }
 
 function endGame(title,message){
@@ -342,19 +287,25 @@ function update(){
  if(keys.ArrowDown||keys.s) speed-=.008;
  speed=THREE.MathUtils.clamp(speed,0,.32);
 
- progress+=speed;
+ // Physique du saut
+ if(jumpHeight>0||jumpVelocity>0){
+  jumpHeight+=jumpVelocity;
+  jumpVelocity-=.009;
 
+  if(jumpHeight<0){
+   jumpHeight=0;
+   jumpVelocity=0;
+  }
+ }
+
+ progress+=speed;
  updateCart();
 
- // Détection des obstacles
+ // Collisions : un saut suffisamment haut permet de passer.
  for(const o of obstacles){
   if(!o.hit&&Math.abs(o.z-progress)<1.8){
-   if(o.type==="block"||o.type==="ball"){
-    endGame("💥 Oups !","Tu as rencontré un obstacle !");
-    return;
-   }
-   if(o.type==="gate"&&speed>.23){
-    endGame("💥 Trop vite !","Tu as raté le passage !");
+   if(jumpHeight<1.15){
+    endGame("💥 Oups !","Tu as touché un obstacle !");
     return;
    }
    o.hit=true;
@@ -386,46 +337,61 @@ function animate(){
 
   const p=track(progress);
   const ahead=track(progress+5);
-  const direction=new THREE.Vector3(
-   ahead.x-p.x,ahead.y-p.y,ahead.z-p.z
-  ).normalize();
+  const direction=new THREE.Vector3(ahead.x-p.x,ahead.y-p.y,ahead.z-p.z).normalize();
 
   const target=new THREE.Vector3(
    p.x-direction.x*9,
-   p.y+5,
+   p.y+5+jumpHeight*.35,
    p.z-direction.z*9
   );
 
   camera.position.lerp(target,.09);
-  camera.lookAt(p.x,p.y+1.2,p.z+8);
+  camera.lookAt(p.x,p.y+1.2+jumpHeight*.3,p.z+8);
 
-  for(const s of stars){
+  stars.forEach(s=>{
    if(s.mesh.visible)s.mesh.rotation.y+=.04;
-  }
+  });
  }
+
  renderer.render(scene,camera);
 }
 
+// Boutons
 document.getElementById("play").onclick=reset;
 
 addEventListener("keydown",e=>{
+ if(["ArrowUp","ArrowDown"," "].includes(e.key))e.preventDefault();
+
  keys[e.key]=true;
+
+ if(e.code==="Space"&&!jumpPressed){
+  jump();
+  jumpPressed=true;
+ }
+
  if(e.key==="r"||e.key==="R")reset();
- if(e.key===" ")e.preventDefault();
 });
-addEventListener("keyup",e=>keys[e.key]=false);
+
+addEventListener("keyup",e=>{
+ keys[e.key]=false;
+ if(e.code==="Space")jumpPressed=false;
+});
 
 function mobileButton(id,key){
  const button=document.getElementById(id);
  button.addEventListener("pointerdown",e=>{
-  e.preventDefault();keys[key]=true;
+  e.preventDefault();
+  if(key==="jump")jump();
+  else keys[key]=true;
  });
  button.addEventListener("pointerup",()=>keys[key]=false);
  button.addEventListener("pointerleave",()=>keys[key]=false);
  button.addEventListener("pointercancel",()=>keys[key]=false);
 }
+
 mobileButton("accelerate","ArrowUp");
 mobileButton("brake","ArrowDown");
+mobileButton("jump","jump");
 
 addEventListener("resize",()=>{
  camera.aspect=innerWidth/innerHeight;
