@@ -28,6 +28,7 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 .accountInput{display:block;width:100%;margin:10px 0;padding:12px;border:1px solid #ffffff66;border-radius:9px;background:#07172b;color:white;font-size:15px}
 .accountMessage{min-height:24px;font-size:13px;overflow-wrap:anywhere}
 .accountSection{border-top:1px solid #ffffff44;margin-top:18px;padding-top:12px}
+.accountCode{letter-spacing:7px;text-align:center;font-size:23px;font-weight:bold}
 @media(max-width:700px){
  #mobile{display:flex}
  #help{bottom:120px;font-size:11px}
@@ -57,7 +58,7 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed;filter:none}
 
 <div id="screen"><div id="panel"></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/appwrite@29.0.0"></script>
+<script src="https://cdn.jsdelivr.net/npm/appwrite@29.4.0"></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
 </script>
@@ -88,6 +89,9 @@ let cloudLastLevel=1;
 let cloudStars=0;
 let saveQueue=Promise.resolve();
 
+let verificationUserId=null;
+let verificationPhrase=null;
+
 function rowPermissions(userId){
  return [
   Appwrite.Permission.read(Appwrite.Role.user(userId)),
@@ -107,6 +111,9 @@ function friendlyError(error){
  if(error?.code===403)return "Accès refusé. Vérifie les permissions de la table Progression.";
  if(error?.code===404)return "La ligne de progression n'existe pas encore.";
  if(error?.code===409)return "Ce compte existe déjà. Essaie de te connecter.";
+ if(error?.type==="user_invalid_token")return "Le code est incorrect ou a expiré. Demande un nouveau code.";
+ if(error?.type==="user_email_already_verified")return "Cette adresse e-mail est déjà vérifiée.";
+ if(error?.type==="general_rate_limit_exceeded")return "Trop de tentatives. Attends avant de recommencer.";
  return error?.message||"Une erreur inconnue est survenue.";
 }
 
@@ -146,9 +153,10 @@ async function loadCloudProgress(user){
   unlocked=cloudUnlocked;
   continueLevel=Math.min(cloudLastLevel,unlocked);
   totalStars=cloudStars;
-  cloudProgressReady=true;
 
+  cloudProgressReady=true;
   starText.textContent=starsCount;
+
   return true;
 
  }catch(error){
@@ -189,6 +197,82 @@ function saveCloudProgress(){
  return saveQueue;
 }
 
+/* =========================
+   VÉRIFICATION DE L'EMAIL
+========================= */
+
+async function sendVerificationCode(){
+ if(!currentUser)throw new Error("Connecte-toi pour vérifier ton adresse e-mail.");
+
+ if(currentUser.emailVerification){
+  showAccountMessage("Ton adresse e-mail est déjà vérifiée.");
+  return;
+ }
+
+ const token=await account.createEmailVerificationOTP({phrase:true});
+
+ verificationUserId=token.userId;
+ verificationPhrase=token.phrase||null;
+
+ showAccountScreen();
+
+ const area=document.getElementById("verificationArea");
+ if(area)area.style.display="block";
+
+ const phraseText=document.getElementById("verificationPhrase");
+ if(phraseText){
+  phraseText.textContent=verificationPhrase
+   ? "Phrase de sécurité : "+verificationPhrase
+   : "Un code à 6 chiffres vient d'être envoyé à ton adresse e-mail.";
+ }
+
+ showAccountMessage("Code envoyé ! Consulte ta boîte e-mail.");
+}
+
+async function confirmVerificationCode(){
+ const code=document.getElementById("verificationCode")?.value.trim();
+
+ if(!code||!/^\d{6}$/.test(code)){
+  showAccountMessage("Saisis le code à 6 chiffres reçu par e-mail.",true);
+  return;
+ }
+
+ if(!currentUser){
+  showAccountMessage("Reconnecte-toi avant de vérifier ton adresse.",true);
+  return;
+ }
+
+ if(!verificationUserId){
+  showAccountMessage("Demande d'abord un nouveau code de vérification.",true);
+  return;
+ }
+
+ const button=document.getElementById("verifyCodeButton");
+ if(button)button.disabled=true;
+
+ showAccountMessage("Vérification en cours…");
+
+ try{
+  await account.updateEmailVerificationOTP({
+   userId:verificationUserId,
+   secret:code
+  });
+
+  currentUser=await account.get();
+  verificationUserId=null;
+  verificationPhrase=null;
+
+  showAccountScreen();
+  showAccountMessage("✅ Ton adresse e-mail est maintenant vérifiée !");
+
+ }catch(error){
+  console.error("Erreur de vérification :",error);
+  showAccountMessage(friendlyError(error),true);
+ }finally{
+  if(button)button.disabled=false;
+ }
+}
+
 async function loginAccount(email,password){
  await account.createEmailPasswordSession({email,password});
  currentUser=await account.get();
@@ -217,6 +301,9 @@ async function logoutAccount(){
  cloudUnlocked=1;
  cloudLastLevel=1;
  cloudStars=0;
+ verificationUserId=null;
+ verificationPhrase=null;
+
  unlocked=1;
  continueLevel=1;
  totalStars=0;
@@ -225,6 +312,10 @@ async function logoutAccount(){
 
  showMenu();
 }
+
+/* =========================
+   ÉCRAN DU COMPTE
+========================= */
 
 function showAccountScreen(){
  playing=false;
@@ -254,6 +345,17 @@ function showAccountScreen(){
   <div id="connectedArea" style="display:none">
    <h2>✅ Connecté</h2>
    <p id="accountEmail"></p>
+   <p id="verificationStatus"></p>
+
+   <div id="verificationArea" class="accountSection" style="display:none">
+    <h3>📧 Vérifier mon adresse e-mail</h3>
+    <p>Un code à 6 chiffres est envoyé à ton adresse e-mail.</p>
+    <p id="verificationPhrase"></p>
+    <input class="accountInput accountCode" id="verificationCode" type="text" inputmode="numeric" maxlength="6" placeholder="000000">
+    <button id="verifyCodeButton">VÉRIFIER MON CODE</button>
+    <button id="sendCodeButton">ENVOYER UN NOUVEAU CODE</button>
+   </div>
+
    <p>🏆 Niveau débloqué : <span id="accountUnlocked"></span>/100</p>
    <p>⭐ Étoiles sauvegardées : <span id="accountStars"></span></p>
    <button id="logoutButton">SE DÉCONNECTER</button>
@@ -310,6 +412,10 @@ function showAccountScreen(){
   try{
    await createAccount(name,email,password);
    showAccountScreen();
+
+   if(currentUser&&!currentUser.emailVerification){
+    await sendVerificationCode();
+   }
   }catch(error){
    console.error(error);
    showAccountMessage(friendlyError(error),true);
@@ -321,10 +427,38 @@ function showAccountScreen(){
  if(currentUser){
   document.getElementById("accountForms").style.display="none";
   document.getElementById("connectedArea").style.display="block";
+
   document.getElementById("accountEmail").textContent=currentUser.email;
   document.getElementById("accountUnlocked").textContent=unlocked;
   document.getElementById("accountStars").textContent=totalStars;
-  showAccountMessage("Ta progression est synchronisée avec Appwrite.");
+
+  const verified=!!currentUser.emailVerification;
+  document.getElementById("verificationStatus").textContent=
+   verified?"📧 Adresse e-mail vérifiée":"⚠️ Adresse e-mail non vérifiée";
+
+  if(!verified){
+   document.getElementById("verificationArea").style.display="block";
+   document.getElementById("verificationPhrase").textContent=
+    verificationPhrase?"Phrase de sécurité : "+verificationPhrase:
+    "Demande un code pour vérifier ton adresse e-mail.";
+
+   document.getElementById("sendCodeButton").onclick=async()=>{
+    const button=document.getElementById("sendCodeButton");
+    button.disabled=true;
+    try{
+     await sendVerificationCode();
+    }catch(error){
+     console.error(error);
+     showAccountMessage(friendlyError(error),true);
+    }finally{
+     button.disabled=false;
+    }
+   };
+
+   document.getElementById("verifyCodeButton").onclick=confirmVerificationCode;
+  }else{
+   showAccountMessage("Ta progression est synchronisée avec Appwrite.");
+  }
 
   document.getElementById("logoutButton").onclick=async()=>{
    try{
@@ -429,19 +563,66 @@ function maxSpeed(){
  return .32+difficulty()*.12;
 }
 
+/* =========================
+   TRACÉ DES RAILS
+   VIRAGES ET LOOPINGS
+========================= */
+
 function track(z){
  const d=difficulty();
- const amplitude=7+d*8;
- const frequency=.012+d*.006;
 
- return {
-  x:Math.sin(z*frequency)*amplitude+
-    Math.sin(z*(.027+d*.012))*2,
-  y:3+Math.sin(z*.009)*2.5+
-    Math.sin(z*.023)*.6+
-    Math.sin(z*.015)*d*1.3,
-  z
- };
+ // Virages classiques et enchaînements en S.
+ let x=
+  Math.sin(z*(.012+d*.006))*(7+d*8)+
+  Math.sin(z*(.027+d*.012))*2+
+  Math.sin(z*.045+d)*1.3;
+
+ let y=
+  3+
+  Math.sin(z*.009)*2.5+
+  Math.sin(z*.023)*.6+
+  Math.sin(z*.015)*d*1.3;
+
+ // Virages plus serrés à plusieurs endroits du parcours.
+ const turn1=total*.19;
+ const turn2=total*.55;
+ const turn3=total*.82;
+
+ x+=Math.sin((z-turn1)*.075)*3*
+   Math.exp(-Math.pow((z-turn1)/13,2));
+
+ x+=Math.sin((z-turn2)*.065)*4*
+   Math.exp(-Math.pow((z-turn2)/16,2));
+
+ x+=Math.sin((z-turn3)*.08)*3.5*
+   Math.exp(-Math.pow((z-turn3)/12,2));
+
+ // Loopings verticaux circulaires.
+ // Le déplacement horizontal accompagne la boucle.
+ const loopCenters=[
+  total*.36,
+  total*.72
+ ];
+
+ const loopRadius=4.2+d*.7;
+ const loopWidth=27;
+
+ for(let i=0;i<loopCenters.length;i++){
+  const start=loopCenters[i]-loopWidth/2;
+  const end=loopCenters[i]+loopWidth/2;
+
+  if(z>=start&&z<=end){
+   const t=(z-start)/loopWidth;
+   const angle=t*Math.PI*2;
+
+   const fade=Math.sin(Math.PI*t);
+
+   x+=Math.sin(angle)*loopRadius*fade;
+   y+=loopRadius*(1-Math.cos(angle))*fade;
+  }
+ }
+
+ return {x,y,z};
 }
 
 /* =========================
@@ -475,29 +656,24 @@ function clearGroup(group){
 }
 
 function clearLevel(){
- // Le groupe des rails n'existe pas encore au premier niveau.
- // On vérifie donc sa présence avant de le nettoyer.
  if(trackGroup){
   scene.remove(trackGroup);
   clearGroup(trackGroup);
   trackGroup=null;
  }
 
- // Supprimer tous les anciens éléments du décor.
  environment.forEach(object=>{
   scene.remove(object);
   disposeObject(object);
  });
  environment=[];
 
- // Supprimer les anciens obstacles.
  obstacles.forEach(obstacle=>{
   scene.remove(obstacle.group);
   disposeObject(obstacle.group);
  });
  obstacles=[];
 
- // Supprimer les anciennes étoiles.
  stars.forEach(star=>{
   scene.remove(star.mesh);
   disposeObject(star.mesh);
@@ -553,7 +729,7 @@ function tree(x,y,z,size=1){
 }
 
 /* =========================
-   RAILS
+   RAILS ET TRAVERSES
 ========================= */
 
 function buildTrack(){
@@ -563,40 +739,43 @@ function buildTrack(){
  const railPointsLeft=[];
  const railPointsRight=[];
 
- // Calculer les deux côtés de la voie en suivant
- // la direction réelle de chaque portion du parcours.
- for(let z=0;z<=total;z+=2){
+ for(let z=0;z<=total;z+=.8){
   const p=track(z);
-  const before=track(Math.max(0,z-1));
-  const after=track(Math.min(total,z+1));
+  const before=track(Math.max(0,z-.2));
+  const after=track(Math.min(total,z+.2));
 
-  const dx=after.x-before.x;
-  const dz=after.z-before.z;
-  const length=Math.hypot(dx,dz)||1;
+  const tangent=new THREE.Vector3(
+   after.x-before.x,
+   after.y-before.y,
+   after.z-before.z
+  ).normalize();
 
-  const normalX=dz/length;
-  const normalZ=-dx/length;
+  // Vecteur latéral perpendiculaire à la voie.
+  let lateral=new THREE.Vector3(
+   tangent.z,0,-tangent.x
+  ).normalize();
+
+  if(lateral.length()<.1)lateral.set(1,0,0);
 
   railPointsLeft.push(new THREE.Vector3(
-   p.x+normalX*1.05,
-   p.y+.12,
-   p.z+normalZ*1.05
+   p.x+lateral.x*1.05,
+   p.y+.12+lateral.y*1.05,
+   p.z+lateral.z*1.05
   ));
 
   railPointsRight.push(new THREE.Vector3(
-   p.x-normalX*1.05,
-   p.y+.12,
-   p.z-normalZ*1.05
+   p.x-lateral.x*1.05,
+   p.y+.12-lateral.y*1.05,
+   p.z-lateral.z*1.05
   ));
  }
 
- // Rails continus, sans interruption entre les segments.
  for(const points of [railPointsLeft,railPointsRight]){
   const curve=new THREE.CatmullRomCurve3(points);
 
   const geometry=new THREE.TubeGeometry(
    curve,
-   Math.max(400,total*4),
+   Math.max(700,total*5),
    .19,
    12,
    false
@@ -608,23 +787,37 @@ function buildTrack(){
   trackGroup.add(rail);
  }
 
- // Traverses en bois sous les rails.
+ // Traverses orientées avec la pente et les virages.
  for(let z=0;z<total;z+=2){
   const p=track(z);
-  const before=track(Math.max(0,z-1));
-  const after=track(Math.min(total,z+1));
+  const before=track(Math.max(0,z-.5));
+  const after=track(Math.min(total,z+.5));
+
+  const tangent=new THREE.Vector3(
+   after.x-before.x,
+   after.y-before.y,
+   after.z-before.z
+  ).normalize();
+
+  const lateral=new THREE.Vector3(
+   tangent.z,0,-tangent.x
+  ).normalize();
+
+  const normal=new THREE.Vector3()
+   .crossVectors(tangent,lateral)
+   .normalize();
 
   const sleeper=new THREE.Mesh(
    new THREE.BoxGeometry(3.1,.22,.65),
    woodMat
   );
 
-  sleeper.position.set(p.x,p.y-.30,p.z);
-  sleeper.rotation.y=Math.atan2(
-   after.x-before.x,
-   after.z-before.z
+  const basis=new THREE.Matrix4().makeBasis(
+   lateral,normal,tangent
   );
 
+  sleeper.quaternion.setFromRotationMatrix(basis);
+  sleeper.position.set(p.x,p.y-.30,p.z);
   sleeper.castShadow=true;
   sleeper.receiveShadow=true;
   trackGroup.add(sleeper);
@@ -853,7 +1046,6 @@ function buildLevel(){
  levelHud.textContent=level;
  updateCart();
 
- // Placer immédiatement la caméra derrière la charette.
  const p=track(0);
  camera.position.set(p.x,p.y+5,-10);
  camera.lookAt(p.x,p.y+1,8);
@@ -865,10 +1057,18 @@ function buildLevel(){
 
 function updateCart(){
  const p=track(progress);
- const ahead=track(progress+1);
+ const ahead=track(Math.min(total,progress+1));
+
+ const dx=ahead.x-p.x;
+ const dy=ahead.y-p.y;
+ const dz=ahead.z-p.z;
 
  cart.position.set(p.x,p.y+jumpHeight,p.z);
- cart.rotation.y=Math.atan2(ahead.x-p.x,ahead.z-p.z);
+
+ // La charette suit la direction réelle des rails.
+ cart.rotation.order="YXZ";
+ cart.rotation.y=Math.atan2(dx,dz);
+ cart.rotation.x=-Math.atan2(dy,Math.hypot(dx,dz));
 }
 
 function jump(){
@@ -902,7 +1102,6 @@ function update(){
  progress+=speed;
  updateCart();
 
- // Collision avec les obstacles.
  for(const o of obstacles){
   if(!o.hit&&Math.abs(o.z-progress)<1.8){
    if(jumpHeight<1.15){
@@ -913,7 +1112,6 @@ function update(){
   }
  }
 
- // Récupération des étoiles.
  for(const s of stars){
   if(!s.taken&&Math.abs(s.z-progress)<2){
    s.taken=true;
@@ -1056,27 +1254,31 @@ function animate(){
  if(playing){
   update();
 
-  const p=track(progress);
-  const ahead=track(progress+5);
+  if(playing){
+   const p=track(progress);
+   const ahead=track(Math.min(total,progress+5));
 
-  const direction=new THREE.Vector3(
-   ahead.x-p.x,
-   ahead.y-p.y,
-   ahead.z-p.z
-  ).normalize();
+   const direction=new THREE.Vector3(
+    ahead.x-p.x,
+    ahead.y-p.y,
+    ahead.z-p.z
+   ).normalize();
 
-  const target=new THREE.Vector3(
-   p.x-direction.x*9,
-   p.y+5+jumpHeight*.35,
-   p.z-direction.z*9
-  );
+   const target=new THREE.Vector3(
+    p.x-direction.x*9,
+    p.y+5+jumpHeight*.35,
+    p.z-direction.z*9
+   );
 
-  camera.position.lerp(target,.09);
-  camera.lookAt(p.x,p.y+1.2+jumpHeight*.3,p.z+8);
+   camera.position.lerp(target,.09);
+   camera.lookAt(
+    p.x,p.y+1.2+jumpHeight*.3,p.z+8
+   );
 
-  stars.forEach(s=>{
-   if(s.mesh.visible)s.mesh.rotation.y+=.04;
-  });
+   stars.forEach(s=>{
+    if(s.mesh.visible)s.mesh.rotation.y+=.04;
+   });
+  }
  }
 
  renderer.render(scene,camera);
