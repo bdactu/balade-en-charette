@@ -30,6 +30,8 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed}
 #mobile button{width:65px;height:53px;padding:5px;font-size:22px}
 #mobile .cameraButton{font-size:17px}
 .smallText{font-size:13px;line-height:1.6;color:#e0edfa}
+.adminInput{display:block;width:min(360px,100%);margin:12px auto;padding:13px;border-radius:10px;border:1px solid #ffffff66;font-size:16px}
+.adminMessage{min-height:22px;color:#ffb5b5;font-size:13px}
 @media(max-width:700px){
  #mobile{display:flex}
  #help{bottom:145px;font-size:10px;max-width:95%;line-height:1.5}
@@ -77,7 +79,7 @@ button:disabled{background:#526274;color:#cbd5df;cursor:not-allowed}
 import * as THREE from "three";
 
 /* =========================================
-   SAUVEGARDE LOCALE - AUCUN COMPTE REQUIS
+   SAUVEGARDE LOCALE
 ========================================= */
 
 const SAVE_KEY="christmasCartRide_save_v2";
@@ -88,7 +90,126 @@ let continueLevel=1;
 let totalStars=0;
 let bonusUnlocked=false;
 
+/* =========================================
+   MODE ADMIN
+========================================= */
+
+// Adresse de connexion de l'administrateur.
+const ADMIN_EMAIL="pierrickpoitout@gmail.com";
+
+// Empreinte SHA-256 du mot de passe administrateur.
+// Le mot de passe n'est pas stocké en clair dans ce fichier.
+const ADMIN_PASSWORD_HASH="60b054c39091899fddfa2764e91e5017e9b62d9d6ccb94fbef872f8473eeb5f9";
+
+let adminMode=false;
+let adminOriginalProgress=null;
+
+async function hashPassword(value){
+ const data=new TextEncoder().encode(value);
+ const hash=await crypto.subtle.digest("SHA-256",data);
+ return Array.from(new Uint8Array(hash))
+  .map(byte=>byte.toString(16).padStart(2,"0"))
+  .join("");
+}
+
+function showAdminLogin(){
+ playing=false;
+ bonusEnding=false;
+ screen.style.display="flex";
+
+ document.getElementById("panel").innerHTML=`
+  <h1>🔐 Compte Administrateur</h1>
+  <p>Connexion réservée à l'administrateur de Christmas Cart Ride.</p>
+  <form id="adminForm">
+   <input class="adminInput" id="adminEmail" type="email"
+    placeholder="Adresse e-mail" autocomplete="username" required>
+   <input class="adminInput" id="adminPassword" type="password"
+    placeholder="Mot de passe" autocomplete="current-password" required>
+   <p class="adminMessage" id="adminMessage"></p>
+   <button id="adminSubmit" type="submit">SE CONNECTER</button>
+  </form>
+  <button id="adminBack">RETOUR AU MENU</button>
+ `;
+
+ document.getElementById("adminBack").onclick=showMenu;
+
+ document.getElementById("adminForm").onsubmit=async event=>{
+  event.preventDefault();
+
+  const button=document.getElementById("adminSubmit");
+  const message=document.getElementById("adminMessage");
+  const email=document.getElementById("adminEmail").value.trim().toLowerCase();
+  const password=document.getElementById("adminPassword").value;
+
+  button.disabled=true;
+  button.textContent="VÉRIFICATION...";
+
+  try{
+   const passwordHash=await hashPassword(password);
+
+   if(email===ADMIN_EMAIL.toLowerCase()&&passwordHash===ADMIN_PASSWORD_HASH){
+    loginAdmin();
+   }else{
+    message.textContent="❌ Adresse e-mail ou mot de passe incorrect.";
+    document.getElementById("adminPassword").value="";
+   }
+  }catch(error){
+   message.textContent="La vérification n'a pas pu être effectuée.";
+   console.error(error);
+  }finally{
+   button.disabled=false;
+   button.textContent="SE CONNECTER";
+  }
+ };
+}
+
+function loginAdmin(){
+ if(!adminMode){
+  adminOriginalProgress={
+   unlocked,
+   continueLevel,
+   totalStars,
+   bonusUnlocked
+  };
+ }
+
+ adminMode=true;
+
+ // Déblocage temporaire de tous les niveaux.
+ unlocked=100;
+ bonusUnlocked=true;
+ continueLevel=1;
+
+ regulatorOn=false;
+ showMenu();
+}
+
+function logoutAdmin(){
+ if(!adminMode)return;
+
+ adminMode=false;
+
+ if(adminOriginalProgress){
+  unlocked=adminOriginalProgress.unlocked;
+  continueLevel=adminOriginalProgress.continueLevel;
+  totalStars=adminOriginalProgress.totalStars;
+  bonusUnlocked=adminOriginalProgress.bonusUnlocked;
+ }
+
+ adminOriginalProgress=null;
+ regulatorOn=false;
+
+ showMenu();
+}
+
+/* =========================================
+   SAUVEGARDE
+========================================= */
+
 function saveGame(){
+ // Ne jamais écraser la progression normale en mode Admin.
+ if(adminMode)return;
+
  const data={
   version:2,
   unlocked,
@@ -116,10 +237,6 @@ function loadGame(){
   continueLevel=Math.max(1,Math.min(101,Number(data.continueLevel)||1));
   totalStars=Math.max(0,Number(data.totalStars)||0);
   bonusUnlocked=data.bonusUnlocked===true;
-
-  if(unlocked>=100&&data.bonusUnlocked===true){
-   bonusUnlocked=true;
-  }
  }catch(error){
   console.warn("Sauvegarde illisible :",error);
  }
@@ -259,7 +376,7 @@ function clearLevel(){
 }
 
 /* =========================================
-   TRACÉ DES NIVEAUX NORMAUX
+   TRACÉ DES NIVEAUX
 ========================================= */
 
 function difficulty(){
@@ -283,42 +400,27 @@ function smooth(a,b,t){
  return v*v*(3-2*v);
 }
 
-/* =========================================
-   TRACÉ SPÉCIAL DU NIVEAU BONUS
-========================================= */
-
 function bonusTrack(z){
  const t=THREE.MathUtils.clamp(z/total,0,1);
+ let x=0,y=4;
 
- let x=0;
- let y=4;
-
- // Étape 1 : parcours extérieur.
  if(t<.15){
   const q=t/.15;
   x=Math.sin(q*Math.PI*2)*5;
   y=4+Math.sin(q*Math.PI*3)*1.3;
- }
- // Étape 2 : entrée dans le magasin.
- else if(t<.34){
+ }else if(t<.34){
   const q=(t-.15)/.19;
   x=5+Math.sin(q*Math.PI)*3;
   y=4+Math.sin(q*Math.PI*2)*.7;
- }
- // Étape 3 : fabrique du magasin.
- else if(t<.54){
+ }else if(t<.54){
   const q=(t-.34)/.20;
   x=5-10*q+Math.sin(q*Math.PI*3)*2;
   y=4+Math.sin(q*Math.PI*2)*1.2;
- }
- // Étape 4 : cour des camions.
- else if(t<.82){
+ }else if(t<.82){
   const q=(t-.54)/.28;
   x=-5+Math.sin(q*Math.PI*3)*7;
   y=4+Math.sin(q*Math.PI*2)*.9;
- }
- // Étape 5 : chemin vers la maison.
- else{
+ }else{
   const q=(t-.82)/.18;
   x=2+Math.sin(q*Math.PI)*3;
   y=4+Math.sin(q*Math.PI*2)*.5;
@@ -486,14 +588,12 @@ function buildBonusEnvironment(){
  scene.background=new THREE.Color(0x91c9e8);
  scene.fog=new THREE.Fog(0x91c9e8,65,260);
 
- // Sol extérieur.
  const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),snowMat);
  ground.rotation.x=-Math.PI/2;
  ground.position.set(0,-8,3500);
  scene.add(ground);
  environment.push(ground);
 
- // Sapins du début et du chemin final.
  for(let z=0;z<total;z+=35){
   if(z>1200&&z<6500)continue;
   const p=track(z);
@@ -501,7 +601,6 @@ function buildBonusEnvironment(){
   tree(p.x+17,-4,z,2);
  }
 
- // Magasin de jouets : grande structure ouverte.
  const shopStart=1200,shopEnd=2700;
  const shopFloor=addBox(scene,0,-7,(shopStart+shopEnd)/2,80,.5,shopEnd-shopStart,0xb9a4a0);
  environment.push(shopFloor);
@@ -510,6 +609,7 @@ function buildBonusEnvironment(){
   const wall=addBox(scene,x,6,(shopStart+shopEnd)/2,1,27,shopEnd-shopStart,0x8c5361);
   environment.push(wall);
  }
+
  const shopRoof=addBox(scene,0,20,(shopStart+shopEnd)/2,72,1,shopEnd-shopStart,0x26374d);
  environment.push(shopRoof);
 
@@ -528,13 +628,13 @@ function buildBonusEnvironment(){
     toy.position.set(-2.2+i*1.1,1.45,0);
     shelf.add(toy);
    }
+
    shelf.position.set(p.x+side*14,p.y-4,z);
    scene.add(shelf);
    environment.push(shelf);
   }
  }
 
- // Fabrique : murs, poutres et machines.
  const factoryStart=2700,factoryEnd=4300;
  const factoryFloor=addBox(scene,0,-7,(factoryStart+factoryEnd)/2,90,.5,factoryEnd-factoryStart,0x68717d);
  environment.push(factoryFloor);
@@ -543,6 +643,7 @@ function buildBonusEnvironment(){
   const wall=addBox(scene,x,7,(factoryStart+factoryEnd)/2,1,30,factoryEnd-factoryStart,0x45566c);
   environment.push(wall);
  }
+
  const factoryRoof=addBox(scene,0,22,(factoryStart+factoryEnd)/2,78,1,factoryEnd-factoryStart,0x26374d);
  environment.push(factoryRoof);
 
@@ -550,14 +651,13 @@ function buildBonusEnvironment(){
   const p=track(z);
   const machine=new THREE.Group();
   addBox(machine,0,1,0,5,3,4,0x3978bd);
-  addBox(machine,0,2.8,0,4, .4,3.5,0xf5c400);
+  addBox(machine,0,2.8,0,4,.4,3.5,0xf5c400);
   addBox(machine,0,3.8,0,1.3,1.5,1.3,0xc52c35);
   machine.position.set(p.x+((Math.floor(z/65)%2)?-13:13),-4,z);
   scene.add(machine);
   environment.push(machine);
  }
 
- // Cour des camions : barrières et marquages.
  const yardStart=4300,yardEnd=6560;
  const yardFloor=addBox(scene,0,-7,(yardStart+yardEnd)/2,100,.5,yardEnd-yardStart,0x596875);
  environment.push(yardFloor);
@@ -567,10 +667,10 @@ function buildBonusEnvironment(){
   environment.push(stripe);
  }
 
- // Maison à l'arrivée.
  const houseZ=7600;
  const house=new THREE.Group();
  addBox(house,0,3,0,20,13,16,0xe9e1d3);
+
  const roof=new THREE.Mesh(
   new THREE.ConeGeometry(14,8,4),
   mat(0x9c3038)
@@ -578,7 +678,8 @@ function buildBonusEnvironment(){
  roof.rotation.y=Math.PI/4;
  roof.position.y=13;
  house.add(roof);
- addBox(house,0,2,8.1,3.2,5, .3,0x65402d);
+
+ addBox(house,0,2,8.1,3.2,5,.3,0x65402d);
  addBox(house,-5,5,8.2,3,3,.3,0x75bde8);
  addBox(house,5,5,8.2,3,3,.3,0x75bde8);
  const chimney=addBox(house,6,15,-3,2,7,2,0x8d3c32);
@@ -587,9 +688,11 @@ function buildBonusEnvironment(){
  scene.add(house);
  environment.push(house);
 
- // Guirlandes près de la maison.
  for(let i=0;i<9;i++){
-  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.35,10,10),mat([0xf5c400,0xc52c35,0x087849,0x3978bd][i%4]));
+  const bulb=new THREE.Mesh(
+   new THREE.SphereGeometry(.35,10,10),
+   mat([0xf5c400,0xc52c35,0x087849,0x3978bd][i%4])
+  );
   bulb.position.set(-8+i*2,11,houseZ+8.5);
   scene.add(bulb);
   environment.push(bulb);
@@ -629,6 +732,7 @@ function buildTrack(){
  }
 
  const step=level===101?4:2;
+
  for(let z=0;z<total;z+=step){
   const p=track(z);
   const before=track(Math.max(0,z-.5));
@@ -728,11 +832,7 @@ function addTruck(z,index){
  group.position.set(p.x,p.y-1,z);
  scene.add(group);
 
- bonusTrucks.push({
-  group,z,
-  phase:index*Math.PI*.8,
-  hit:false
- });
+ bonusTrucks.push({group,z,phase:index*Math.PI*.8,hit:false});
 }
 
 /* =========================================
@@ -749,22 +849,14 @@ function addFallingToy(z,index){
  );
  group.add(box);
 
- const ribbon=new THREE.Mesh(
-  new THREE.BoxGeometry(.16,1.2,1.2),
-  goldMat
- );
+ const ribbon=new THREE.Mesh(new THREE.BoxGeometry(.16,1.2,1.2),goldMat);
  group.add(ribbon);
 
  const p=track(z);
  group.position.set(p.x+(index%2?3:-3),35,z);
 
  scene.add(group);
- bonusToys.push({
-  group,z,
-  landed:false,
-  startY:35,
-  phase:index*.8
- });
+ bonusToys.push({group,z,landed:false,startY:35,phase:index*.8});
 }
 
 /* =========================================
@@ -781,7 +873,6 @@ function buildStars(){
   star.position.set(p.x,p.y+1.8,p.z);
   scene.add(star);
   stars.push({mesh:star,z,taken:false});
- }
 }
 
 /* =========================================
@@ -795,19 +886,10 @@ function buildLevel(){
   total=8000;
   buildBonusEnvironment();
 
-  // Camions dans la cour, qui traversent les rails.
-  for(let i=0;i<9;i++){
-   addTruck(4450+i*225,i);
-  }
-
-  // Sept jouets tombent dans la cour.
-  for(let i=0;i<7;i++){
-   addFallingToy(4620+i*235,i);
-  }
-
+  for(let i=0;i<9;i++)addTruck(4450+i*225,i);
+  for(let i=0;i<7;i++)addFallingToy(4620+i*235,i);
  }else{
   total=420+level*2;
-
   if(level===1)buildChristmasOutside();
   else buildToyShop();
  }
@@ -863,7 +945,9 @@ function jump(){
 
 function currentSpeedLimit(){
  let limit=maxSpeed();
- if(regulatorOn&&level>=30)limit=Math.min(limit,REGULATOR_LIMIT);
+ if(regulatorOn&&(level>=30||adminMode)){
+  limit=Math.min(limit,REGULATOR_LIMIT);
+ }
  return limit;
 }
 
@@ -874,7 +958,7 @@ function updateSpeedDisplay(){
 }
 
 function updateRegulatorButton(){
- if(level<30){
+ if(level<30&&!adminMode){
   regulatorButton.textContent="🔒 RÉGULATEUR (NIVEAU 30)";
   regulatorButton.disabled=true;
  }else{
@@ -884,7 +968,8 @@ function updateRegulatorButton(){
 }
 
 function toggleRegulator(){
- if(level<30)return;
+ if(level<30&&!adminMode)return;
+
  regulatorOn=!regulatorOn;
  if(regulatorOn)speed=Math.min(speed,REGULATOR_LIMIT);
  updateRegulatorButton();
@@ -917,7 +1002,6 @@ function update(delta=1){
  progress+=speed*dt;
  updateCart();
 
- // Obstacles classiques.
  for(const o of obstacles){
   if(!o.hit&&Math.abs(o.z-progress)<1.8){
    if(jumpHeight<1.15){
@@ -928,7 +1012,6 @@ function update(delta=1){
   }
  }
 
- // Camions qui traversent les rails.
  if(level===101){
   for(const truck of bonusTrucks){
    const p=track(truck.z);
@@ -946,16 +1029,13 @@ function update(delta=1){
    }
   }
 
-  // Les sept jouets tombent du ciel.
   for(const toy of bonusToys){
    if(!toy.landed){
     toy.group.position.y=Math.max(-3,toy.group.position.y-.12*dt);
     toy.group.rotation.x+=.018*dt;
     toy.group.rotation.y+=.025*dt;
 
-    if(toy.group.position.y<=-3){
-     toy.landed=true;
-    }
+    if(toy.group.position.y<=-3)toy.landed=true;
    }
   }
  }
@@ -1026,7 +1106,6 @@ function beginBonusEnding(){
  endingTime=0;
  speed=0;
 
- // Placer la caméra face à la maison.
  const p=track(total);
  camera.position.set(p.x+13,p.y+10,p.z-23);
  camera.lookAt(p.x,p.y+4,p.z+10);
@@ -1076,9 +1155,7 @@ function animateEnding(dt){
  );
  camera.lookAt(p.x,p.y+2,p.z+8);
 
- if(endingTime>6){
-  showFinalEnding();
- }
+ if(endingTime>6)showFinalEnding();
 }
 
 /* =========================================
@@ -1094,20 +1171,29 @@ function showMenu(){
   <h1>🎄 Christmas Cart Ride</h1>
   <h2>❄️ 100 niveaux à découvrir ❄️</h2>
   <p>Un parcours de Noël, puis un immense magasin de jouets !</p>
-  <p>🏆 Niveau débloqué : ${unlocked}/100</p>
+  <p>🏆 Niveau débloqué : ${adminMode?"100/100 (ADMIN)":unlocked+"/100"}</p>
   <p>⭐ Étoiles : ${totalStars}</p>
+  ${adminMode?'<p>🔓 <strong>MODE ADMIN ACTIVÉ</strong> — tous les niveaux sont accessibles.</p>':""}
   <button id="continue">JOUER</button>
   <button id="showLevels">CHOISIR UN NIVEAU</button>
   ${bonusUnlocked?'<button id="bonusMenu">🎁 NIVEAU BONUS SECRET</button>':""}
+  ${adminMode
+   ?'<button id="adminLogout">🚪 DÉCONNEXION ADMIN</button>'
+   :'<button id="adminLogin">🔐 COMPTE – ADMIN</button>'}
   <p class="smallText">💾 Progression sauvegardée automatiquement sur cet appareil.</p>
  `;
 
  document.getElementById("continue").onclick=()=>startLevel(continueLevel);
-
  document.getElementById("showLevels").onclick=showLevels;
 
  if(bonusUnlocked){
   document.getElementById("bonusMenu").onclick=()=>startLevel(101);
+ }
+
+ if(adminMode){
+  document.getElementById("adminLogout").onclick=logoutAdmin;
+ }else{
+  document.getElementById("adminLogin").onclick=showAdminLogin;
  }
 }
 
@@ -1117,12 +1203,14 @@ function showLevels(){
 
  let html=`
   <h1>🏆 Sélection des niveaux</h1>
-  <p>Termine un niveau pour débloquer le suivant.</p>
+  <p>${adminMode
+   ?"🔓 Mode Admin : tous les niveaux sont débloqués."
+   :"Termine un niveau pour débloquer le suivant."}</p>
   <p>🎄 Niveau 1 : extérieur · 🧸 Niveaux 2 à 100 : magasin de jouets</p>
   <div id="levels">`;
 
  for(let i=1;i<=100;i++){
-  const locked=i>unlocked;
+  const locked=!adminMode&&i>unlocked;
   const done=i<unlocked;
 
   html+=`
@@ -1134,8 +1222,8 @@ function showLevels(){
 
  html+=`</div>`;
 
- if(bonusUnlocked){
-  html+=`<button id="bonusLevel">🎁 NIVEAU BONUS SECRET</button>`;
+ if(bonusUnlocked||adminMode){
+  html+=`<button id="bonusLevel">🎁 NIVEAU BONUS SECRET — 101</button>`;
  }
 
  html+=`<button id="back">RETOUR</button>`;
@@ -1146,7 +1234,7 @@ function showLevels(){
   button.onclick=()=>startLevel(Number(button.dataset.level));
  });
 
- if(bonusUnlocked){
+ if(bonusUnlocked||adminMode){
   document.getElementById("bonusLevel").onclick=()=>startLevel(101);
  }
 
@@ -1158,7 +1246,10 @@ function showLevels(){
 ========================================= */
 
 function startLevel(n){
- if(n===101&&!bonusUnlocked)return;
+ if(n===101&&!bonusUnlocked&&!adminMode)return;
+ if(n<1||n>101)return;
+ if(n<=100&&!adminMode&&n>unlocked)return;
+
  level=n;
  continueLevel=n;
  progress=0;
@@ -1206,12 +1297,14 @@ function endLevel(won){
    <p>${final?"🎁 Un nouveau parcours secret t'attend !":"Niveau débloqué : "+unlocked}</p>
    <button id="next">${final?"DÉCOUVRIR LE BONUS":"NIVEAU SUIVANT"}</button>
    <button id="levelsButton">CHOISIR UN NIVEAU</button>
+   <button id="menuButton">MENU PRINCIPAL</button>
   `;
 
   document.getElementById("next").onclick=()=>{
    startLevel(final?101:level+1);
   };
   document.getElementById("levelsButton").onclick=showLevels;
+  document.getElementById("menuButton").onclick=showMenu;
 
  }else{
   continueLevel=level;
@@ -1223,10 +1316,12 @@ function endLevel(won){
    <p>Essaie de sauter au bon moment avec ESPACE.</p>
    <button id="retry">RÉESSAYER</button>
    <button id="levelsButton">NIVEAUX</button>
+   <button id="menuButton">MENU PRINCIPAL</button>
   `;
 
   document.getElementById("retry").onclick=()=>startLevel(level);
   document.getElementById("levelsButton").onclick=showLevels;
+  document.getElementById("menuButton").onclick=showMenu;
  }
 }
 
