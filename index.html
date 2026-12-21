@@ -16,17 +16,6 @@ canvas{display:block}
 #speedLabel{font-size:11px;color:#dcecff}
 #regulatorButton{font-size:12px;padding:8px 10px;margin:7px 0 0;width:100%}
 #screen{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#061426dd;text-align:center;padding:15px;z-index:5;overflow:auto}
-#adminCheckpointPanel{display:none;position:fixed;top:70px;right:12px;z-index:4;width:min(260px,calc(100vw - 24px));background:#102b46f2;border:2px solid #f5c400;border-radius:13px;padding:11px;box-shadow:0 8px 25px #0008;text-align:center}
-#adminCheckpointPanel strong{display:block;color:#f5c400;font-size:12px;margin-bottom:7px}
-#adminCheckpointSelect{display:block;width:100%;margin:0 0 7px;padding:9px;border-radius:8px;border:1px solid #ffffff66;background:#fff;color:#17283b;font-weight:bold}
-#adminCheckpointGo{width:100%;margin:0;padding:9px;font-size:12px}
-#editorRows{display:grid;gap:6px;margin:12px 0;max-height:42vh;overflow:auto;text-align:left}
-.editorRow{display:flex;align-items:center;gap:5px;background:#ffffff16;border:1px solid #ffffff33;border-radius:9px;padding:7px}
-.editorRow span{flex:1;font-size:13px}
-.editorRow button{font-size:12px;padding:7px;margin:1px}
-.editorTools{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
-.editorTools button{font-size:12px;padding:9px 11px}
-.editorHint{font-size:12px;color:#dcecff;line-height:1.5}
 #panel{width:min(650px,100%);max-height:92vh;overflow:auto;background:linear-gradient(145deg,#17476c,#09233d);border:2px solid #ffffff77;border-radius:22px;padding:24px;box-shadow:0 15px 50px #0008}
 h1{font-size:clamp(27px,6vw,43px);margin:0 0 12px}
 button{border:0;border-radius:11px;background:#f5c400;color:#17283b;font-weight:bold;font-size:16px;padding:12px 19px;cursor:pointer;margin:5px}
@@ -41,6 +30,46 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 #mobile button{width:65px;height:53px;padding:5px;font-size:22px}
 #mobile .cameraButton{font-size:17px}
 .smallText{font-size:13px;line-height:1.6;color:#e0edfa}
+
+/* LECTEUR MUSICAL */
+#musicPanel{
+ position:fixed;
+ left:12px;
+ bottom:12px;
+ width:270px;
+ z-index:4;
+ background:#102b46f2;
+ border:1px solid #ffffff66;
+ border-radius:14px;
+ padding:10px;
+ box-shadow:0 5px 20px #0006;
+}
+#musicTitle{
+ font-size:12px;
+ font-weight:bold;
+ color:#f5c400;
+ margin-bottom:7px;
+}
+#musicStatus{
+ font-size:11px;
+ color:#e0edfa;
+ margin:7px 0;
+ min-height:14px;
+}
+#musicButton{
+ width:100%;
+ margin:0;
+ font-size:13px;
+ padding:9px;
+}
+#musicPlayer{
+ width:100%;
+ aspect-ratio:16/9;
+ border:0;
+ border-radius:8px;
+ display:none;
+ background:#000;
+}
 @media(max-width:700px){
  #mobile{display:flex}
  #help{bottom:145px;font-size:10px;max-width:95%;line-height:1.5}
@@ -50,6 +79,15 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
  #regulatorButton{font-size:10px;padding:7px}
  #levels{grid-template-columns:repeat(4,1fr)}
  .info{font-size:10px;padding:7px}
+ #musicPanel{
+  left:8px;
+  bottom:8px;
+  width:190px;
+  padding:7px;
+ }
+ #musicTitle{font-size:10px}
+ #musicStatus{font-size:9px}
+ #musicButton{font-size:11px;padding:7px}
 }
 </style>
 </head>
@@ -70,29 +108,25 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
  <button id="regulatorButton">🔒 RÉGULATEUR (NIVEAU 30)</button>
 </div>
 
+<!-- LECTEUR MUSICAL : reste présent pendant tous les niveaux -->
+<div id="musicPanel">
+ <div id="musicTitle">🎵 MUSIQUES DE MANNS</div>
+ <button id="musicButton">▶️ LANCER LA PLAYLIST</button>
+ <div id="musicStatus">FREE MONEY · Dead Ca · TEGP</div>
+ <iframe
+  id="musicPlayer"
+  title="Playlist musicale"
+  allow="autoplay; encrypted-media; picture-in-picture"
+  allowfullscreen>
+ </iframe>
+</div>
+
 <div id="mobile">
  <button id="accelerate">▲</button>
  <button id="reverse">▼</button>
  <button id="jump">⬆</button>
  <button id="cameraLeft" class="cameraButton">↶</button>
  <button id="cameraRight" class="cameraButton">↷</button>
-</div>
-
-<div id="adminCheckpointPanel">
- <strong>🔐 ADMIN — CHECKPOINTS BONUS</strong>
- <select id="adminCheckpointSelect" aria-label="Choisir un checkpoint">
-  <option value="0">Départ — 0 %</option>
-  <option value="1">Checkpoint — 10 %</option>
-  <option value="2">Checkpoint — 20 %</option>
-  <option value="3">Checkpoint — 30 %</option>
-  <option value="4">Checkpoint — 40 %</option>
-  <option value="5">Checkpoint — 50 %</option>
-  <option value="6">Checkpoint — 60 %</option>
-  <option value="7">Checkpoint — 70 %</option>
-  <option value="8">Checkpoint — 80 %</option>
-  <option value="9">Checkpoint — 90 %</option>
- </select>
- <button id="adminCheckpointGo">🚩 ALLER À CE CHECKPOINT</button>
 </div>
 
 <div id="screen"><div id="panel"></div></div>
@@ -103,6 +137,47 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 
 <script type="module">
 import * as THREE from "three";
+
+/* =========================================
+   PLAYLIST MUSICALE MANNS
+========================================= */
+
+const MUSIC_TRACKS=[
+ {id:"fjmby0G8sMg",name:"FREE MONEY"},
+ {id:"89kEus0Wa6Q",name:"Dead Ca"},
+ {id:"1LikwfNVtw4",name:"TEGP"}
+];
+
+let musicStarted=false;
+
+const musicButton=document.getElementById("musicButton");
+const musicPlayer=document.getElementById("musicPlayer");
+const musicStatus=document.getElementById("musicStatus");
+
+musicButton.addEventListener("click",()=>{
+ if(!musicStarted){
+  const playlist=MUSIC_TRACKS.map(track=>track.id).join(",");
+
+  musicPlayer.src=
+   "https://www.youtube.com/embed/"+MUSIC_TRACKS[0].id+
+   "?autoplay=1"+
+   "&controls=1"+
+   "&playsinline=1"+
+   "&rel=0"+
+   "&loop=1"+
+   "&playlist="+playlist;
+
+  musicPlayer.style.display="block";
+  musicButton.textContent="🎵 PLAYLIST EN COURS";
+  musicStatus.textContent="FREE MONEY · Dead Ca · TEGP";
+  musicStarted=true;
+ }else{
+  musicPlayer.contentWindow.postMessage(
+   JSON.stringify({event:"command",func:"playVideo",args:[]}),
+   "*"
+  );
+ }
+});
 
 /* =========================================
    CONFIGURATION ADMIN
@@ -133,14 +208,6 @@ let bonusUnlocked=false;
 let bonusCheckpoint=0;
 let checkpointProgress=0;
 let nextCheckpointIndex=1;
-
-const CUSTOM_LEVELS_KEY="christmasCartRide_customLevels_v1";
-let customLevels=[];
-let customLevelData=null;
-let editorSegments=[];
-let editorName="Mon niveau";
-let editorSelected="straight";
-try{customLevels=JSON.parse(localStorage.getItem(CUSTOM_LEVELS_KEY)||"[]");if(!Array.isArray(customLevels))customLevels=[];}catch(e){customLevels=[];}
 
 function saveGame(){
  if(adminMode)return;
@@ -472,22 +539,6 @@ function bonusTrack(z){
 }
 
 function track(z){
- if(customLevelData){
-  const segments=customLevelData.segments||[];
-  const index=Math.max(0,Math.min(segments.length-1,Math.floor(z/30)));
-  let x=0,y=3;
-  for(let i=0;i<=index;i++){
-   const type=segments[i]?.type||"straight";
-   if(type==="left")x-=5;
-   if(type==="right")x+=5;
-  }
-  const type=segments[index]?.type||"straight";
-  const local=(z-index*30)/30;
-  if(type==="ramp")y+=Math.sin(Math.PI*local)*5;
-  if(type==="left")x-=Math.sin(local*Math.PI/2)*2;
-  if(type==="right")x+=Math.sin(local*Math.PI/2)*2;
-  return {x,y,z};
- }
  if(level===101)return bonusTrack(z);
 
  const d=difficulty();
@@ -870,49 +921,6 @@ function hideStarsBeforeProgress(){
 }
 
 /* =========================================
-   NAVIGATION ADMIN ENTRE CHECKPOINTS
-========================================= */
-
-const adminCheckpointPanel=document.getElementById("adminCheckpointPanel");
-const adminCheckpointSelect=document.getElementById("adminCheckpointSelect");
-const adminCheckpointGo=document.getElementById("adminCheckpointGo");
-
-function updateAdminCheckpointPanel(){
- const visible=adminMode&&level===101&&playing;
- adminCheckpointPanel.style.display=visible?"block":"none";
- if(visible)adminCheckpointSelect.value=String(bonusCheckpoint);
-}
-
-function goToAdminCheckpoint(){
- if(!adminMode||level!==101||!playing)return;
-
- const selected=Math.max(0,Math.min(9,Number(adminCheckpointSelect.value)||0));
- bonusCheckpoint=selected;
- checkpointProgress=total*selected/10;
- nextCheckpointIndex=selected+1;
- progress=checkpointProgress;
-
- speed=0;
- jumpHeight=0;
- jumpVelocity=0;
- jumpPressed=false;
- keys={};
- regulatorOn=false;
-
- // On reconstruit le décor à la position choisie sans remettre à zéro
- // les étoiles déjà récupérées pendant cette partie.
- buildLevel();
- hideStarsBeforeProgress();
- percent.textContent=Math.floor(progress/total*100);
- starText.textContent=totalStars+starsCount;
- updateCart();
- updateSpeedDisplay();
- updateAdminCheckpointPanel();
-}
-
-adminCheckpointGo.addEventListener("click",goToAdminCheckpoint);
-
-/* =========================================
    CHARETTE
 ========================================= */
 
@@ -1039,25 +1047,7 @@ function buildStars(){
 function buildLevel(){
  clearLevel();
 
- if(customLevelData){
-  total=Math.max(30,(customLevelData.segments||[]).length*30);
-  scene.background=new THREE.Color(0x9bcce8);
-  scene.fog=new THREE.Fog(0x9bcce8,45,190);
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,total+100),snowMat);
-  ground.rotation.x=-Math.PI/2;
-  ground.position.set(0,-7,total/2);
-  scene.add(ground);environment.push(ground);
-  buildTrack();
-  (customLevelData.segments||[]).forEach((segment,i)=>{
-   const z=i*30+15;
-   if(segment.type==="obstacle")addObstacle(z,i);
-   if(segment.type==="star"){
-    const pos=track(z);
-    const star=new THREE.Mesh(new THREE.OctahedronGeometry(.55),goldMat);
-    star.position.set(pos.x,pos.y+2,pos.z);scene.add(star);stars.push({mesh:star,z,taken:false});
-   }
-  });
- }else if(level===101){
+ if(level===101){
   total=8000;
   buildBonusEnvironment();
 
@@ -1088,9 +1078,6 @@ function buildLevel(){
    if(z<total-20)addObstacle(z,i+level);
   }
  }
-
- levelHud.textContent=level===101?"BONUS":level;
- levelMax.textContent=level===101?"":" /100";
 
  updateCart();
 
@@ -1306,7 +1293,6 @@ function updateCamera(){
 
 function beginBonusEnding(){
  playing=false;
- updateAdminCheckpointPanel();
  bonusEnding=true;
  endingTime=0;
  speed=0;
@@ -1373,7 +1359,6 @@ function animateEnding(dt){
 
 function showMenu(){
  playing=false;
- updateAdminCheckpointPanel();
  bonusEnding=false;
  screen.style.display="flex";
 
@@ -1387,7 +1372,7 @@ function showMenu(){
   <button id="continue">JOUER</button>
   <button id="showLevels">CHOISIR UN NIVEAU</button>
   ${bonusUnlocked||adminMode?'<button id="bonusMenu">🎁 NIVEAU BONUS SECRET</button>':""}
-  ${adminMode?'<button id="createCustomLevel">🛠️ CRÉER UN NIVEAU</button><button id="myCustomLevels">📂 MES NIVEAUX</button><button id="logoutAdmin">🚪 DÉCONNEXION ADMIN</button>':'<button id="adminButton">🔐 COMPTE – ADMIN</button>'}
+  ${adminMode?'<button id="logoutAdmin">🚪 DÉCONNEXION ADMIN</button>':'<button id="adminButton">🔐 COMPTE – ADMIN</button>'}
   <p class="smallText">💾 Progression sauvegardée automatiquement sur cet appareil.</p>
  `;
 
@@ -1399,83 +1384,14 @@ function showMenu(){
  }
 
  if(adminMode){
-  document.getElementById("createCustomLevel").onclick=()=>{editorSegments=[];editorName="Mon niveau";openLevelEditor();};
-  document.getElementById("myCustomLevels").onclick=showCustomLevels;
   document.getElementById("logoutAdmin").onclick=logoutAdmin;
  }else{
   document.getElementById("adminButton").onclick=showAdminLogin;
  }
 }
 
-function saveCustomLevels(){
- try{localStorage.setItem(CUSTOM_LEVELS_KEY,JSON.stringify(customLevels));return true;}
- catch(e){alert("Impossible d'enregistrer : stockage local plein ou indisponible.");return false;}
-}
-const segmentNames={straight:"🟦 Ligne droite",left:"↰ Virage à gauche",right:"↱ Virage à droite",ramp:"🟨 Rampe",obstacle:"🧱 Obstacle",star:"⭐ Étoile"};
-function openLevelEditor(){
- if(!adminMode)return;
- screen.style.display="flex";playing=false;
- const panel=document.getElementById("panel");
- panel.innerHTML=`<h1>🛠️ Créer un niveau</h1>
- <p class="editorHint">Choisis un élément puis appuie sur « Ajouter ». Chaque élément crée une portion de parcours.</p>
- <input id="editorName" maxlength="35" placeholder="Nom du niveau" value="${editorName.replace(/&/g,"&amp;").replace(/\"/g,"&quot;")}">
- <select id="editorType" style="width:min(360px,100%);padding:12px;border-radius:9px;font-weight:bold">
- ${Object.entries(segmentNames).map(([v,n])=>`<option value="${v}" ${v===editorSelected?"selected":""}>${n}</option>`).join("")}
- </select>
- <button id="addSegment">➕ AJOUTER L'ÉLÉMENT</button>
- <div id="editorRows"></div>
- <p id="editorCount" class="editorHint"></p>
- <button id="saveCustomLevel">💾 ENREGISTRER DANS LOCALSTORAGE</button>
- <button id="testCustomLevel">▶️ TESTER LE NIVEAU</button>
- <button id="editorBack">↩️ RETOUR AU MENU</button>`;
- const draw=()=>{
-  const rows=document.getElementById("editorRows");
-  rows.innerHTML=editorSegments.map((seg,i)=>`<div class="editorRow"><span>${i+1}. ${segmentNames[seg.type]}</span><button data-up="${i}" ${i===0?"disabled":""}>↑</button><button data-down="${i}" ${i===editorSegments.length-1?"disabled":""}>↓</button><button data-del="${i}">✕</button></div>`).join("")||'<p class="editorHint">Aucun élément. Ajoute une ligne droite pour commencer !</p>';
-  document.getElementById("editorCount").textContent=editorSegments.length+" élément(s) · "+(editorSegments.length*30)+" mètres";
-  rows.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{let i=+b.dataset.up;[editorSegments[i-1],editorSegments[i]]=[editorSegments[i],editorSegments[i-1]];draw();});
-  rows.querySelectorAll("[data-down]").forEach(b=>b.onclick=()=>{let i=+b.dataset.down;[editorSegments[i+1],editorSegments[i]]=[editorSegments[i],editorSegments[i+1]];draw();});
-  rows.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{editorSegments.splice(+b.dataset.del,1);draw();});
- };
- document.getElementById("editorType").onchange=e=>editorSelected=e.target.value;
- document.getElementById("editorName").oninput=e=>editorName=e.target.value;
- document.getElementById("addSegment").onclick=()=>{if(editorSegments.length>=60){alert("Maximum : 60 éléments.");return;}editorSegments.push({type:editorSelected});draw();};
- document.getElementById("saveCustomLevel").onclick=()=>{
-  if(!editorSegments.length){alert("Ajoute au moins un élément.");return;}
-  const name=(document.getElementById("editorName").value.trim()||"Mon niveau").slice(0,35);
-  const id="custom_"+Date.now();customLevels.push({id,name,segments:editorSegments.map(x=>({type:x.type}))});
-  if(saveCustomLevels()){alert("Niveau enregistré sur cet appareil !");showCustomLevels();}
- };
- document.getElementById("testCustomLevel").onclick=()=>{
-  if(!editorSegments.length){alert("Ajoute au moins un élément.");return;}
-  customLevelData={name:editorName||"Test",segments:editorSegments.map(x=>({type:x.type}))};
-  startCustomLevel(customLevelData);
- };
- document.getElementById("editorBack").onclick=showMenu;
- draw();
-}
-function showCustomLevels(){
- if(!adminMode)return;
- playing=false;screen.style.display="flex";
- const panel=document.getElementById("panel");
- panel.innerHTML=`<h1>📂 Mes niveaux</h1><p class="editorHint">Les niveaux sont conservés dans le stockage local de ce navigateur.</p>
- <div id="customLevelList"></div><button id="newCustomLevel">➕ CRÉER UN NIVEAU</button><button id="customBack">RETOUR</button>`;
- const list=document.getElementById("customLevelList");
- list.innerHTML=customLevels.length?customLevels.map((item,i)=>`<div class="editorRow"><span><b>${item.name.replace(/</g,"&lt;")}</b><br><small>${item.segments.length} éléments</small></span><button data-playcustom="${i}">▶️</button><button data-editcustom="${i}">✏️</button><button data-deletecustom="${i}">🗑️</button></div>`).join(""):'<p>Aucun niveau enregistré pour le moment.</p>';
- list.querySelectorAll("[data-playcustom]").forEach(b=>b.onclick=()=>startCustomLevel(customLevels[+b.dataset.playcustom]));
- list.querySelectorAll("[data-editcustom]").forEach(b=>b.onclick=()=>{const item=customLevels[+b.dataset.editcustom];editorSegments=item.segments.map(x=>({type:x.type}));editorName=item.name;openLevelEditor();});
- list.querySelectorAll("[data-deletecustom]").forEach(b=>b.onclick=()=>{if(confirm("Supprimer ce niveau ?")){customLevels.splice(+b.dataset.deletecustom,1);saveCustomLevels();showCustomLevels();}});
- document.getElementById("newCustomLevel").onclick=()=>{editorSegments=[];editorName="Mon niveau";openLevelEditor();};
- document.getElementById("customBack").onclick=showMenu;
-}
-function startCustomLevel(data){
- customLevelData=data;level=102;continueLevel=1;progress=0;speed=0;starsCount=0;jumpHeight=0;jumpVelocity=0;cameraOrbit=0;regulatorOn=false;bonusEnding=false;playing=true;
- percent.textContent="0";starText.textContent=totalStars;levelHud.textContent=data.name||"PERSONNALISÉ";levelMax.textContent="";screen.style.display="none";
- buildLevel();levelHud.textContent=data.name||"PERSONNALISÉ";levelMax.textContent="";updateAdminCheckpointPanel();updateSpeedDisplay();
-}
-
 function showLevels(){
  playing=false;
- updateAdminCheckpointPanel();
  screen.style.display="flex";
 
  let html=`
@@ -1545,7 +1461,6 @@ function restartAdminFiveMetersBack(){
 
  screen.style.display="none";
  playing=true;
- updateAdminCheckpointPanel();
 
  updateCart();
  updateSpeedDisplay();
@@ -1576,7 +1491,6 @@ function restartFromCheckpoint(){
 
  screen.style.display="none";
  playing=true;
- updateAdminCheckpointPanel();
 
  updateCart();
  updateSpeedDisplay();
@@ -1587,7 +1501,6 @@ function restartFromCheckpoint(){
 ========================================= */
 
 function startLevel(n){
- customLevelData=null;
  if(n===101&&!bonusUnlocked&&!adminMode)return;
  if(n<1||n>101)return;
  if(!adminMode&&n<=100&&n>unlocked)return;
@@ -1618,7 +1531,6 @@ function startLevel(n){
  screen.style.display="none";
 
  buildLevel();
- updateAdminCheckpointPanel();
 
  // Si le joueur revient au niveau bonus, il repart de son dernier checkpoint.
  if(level===101&&bonusCheckpoint>0){
@@ -1634,14 +1546,6 @@ function startLevel(n){
 
 function endLevel(won){
  playing=false;
- updateAdminCheckpointPanel();
- if(customLevelData){
-  screen.style.display="flex";
-  document.getElementById("panel").innerHTML=`<h1>${won?"🎉 Niveau terminé !":"💥 Oups !"}</h1><h2>${customLevelData.name||"Niveau personnalisé"}</h2><button id="customRetry">RECOMMENCER</button><button id="customMenu">MENU PRINCIPAL</button>`;
-  document.getElementById("customRetry").onclick=()=>startCustomLevel(customLevelData);
-  document.getElementById("customMenu").onclick=()=>{customLevelData=null;showMenu();};
-  return;
- }
  screen.style.display="flex";
 
  if(won){
@@ -1733,8 +1637,7 @@ document.addEventListener("keydown",e=>{
  }
 
  if((e.key==="r"||e.key==="R")&&playing){
-  if(customLevelData)startCustomLevel(customLevelData);
-  else startLevel(level);
+  startLevel(level);
  }
 
  if((e.key==="c"||e.key==="C")&&!e.repeat){
