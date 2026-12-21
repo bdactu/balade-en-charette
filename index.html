@@ -30,6 +30,46 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 #mobile button{width:65px;height:53px;padding:5px;font-size:22px}
 #mobile .cameraButton{font-size:17px}
 .smallText{font-size:13px;line-height:1.6;color:#e0edfa}
+
+/* PANNEAU ADMIN DES CHECKPOINTS */
+#adminCheckpointPanel{
+ display:none;
+ position:fixed;
+ top:70px;
+ right:12px;
+ z-index:4;
+ width:min(260px,calc(100vw - 24px));
+ background:#102b46f2;
+ border:2px solid #f5c400;
+ border-radius:13px;
+ padding:11px;
+ box-shadow:0 8px 25px #0008;
+ text-align:center;
+}
+#adminCheckpointPanel strong{
+ display:block;
+ color:#f5c400;
+ font-size:12px;
+ margin-bottom:7px;
+}
+#adminCheckpointSelect{
+ display:block;
+ width:100%;
+ margin:0 0 7px;
+ padding:9px;
+ border-radius:8px;
+ border:1px solid #ffffff66;
+ background:#fff;
+ color:#17283b;
+ font-weight:bold;
+}
+#adminCheckpointGo{
+ width:100%;
+ margin:0;
+ padding:9px;
+ font-size:12px;
+}
+
 @media(max-width:700px){
  #mobile{display:flex}
  #help{bottom:145px;font-size:10px;max-width:95%;line-height:1.5}
@@ -39,6 +79,7 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
  #regulatorButton{font-size:10px;padding:7px}
  #levels{grid-template-columns:repeat(4,1fr)}
  .info{font-size:10px;padding:7px}
+ #adminCheckpointPanel{top:105px;right:8px;width:210px}
 }
 </style>
 </head>
@@ -65,6 +106,24 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
  <button id="jump">⬆</button>
  <button id="cameraLeft" class="cameraButton">↶</button>
  <button id="cameraRight" class="cameraButton">↷</button>
+</div>
+
+<!-- PANNEAU DE NAVIGATION ADMIN -->
+<div id="adminCheckpointPanel">
+ <strong>🔐 ADMIN — CHECKPOINTS BONUS</strong>
+ <select id="adminCheckpointSelect" aria-label="Choisir un checkpoint">
+  <option value="0">Départ — 0 %</option>
+  <option value="1">Checkpoint — 10 %</option>
+  <option value="2">Checkpoint — 20 %</option>
+  <option value="3">Checkpoint — 30 %</option>
+  <option value="4">Checkpoint — 40 %</option>
+  <option value="5">Checkpoint — 50 %</option>
+  <option value="6">Checkpoint — 60 %</option>
+  <option value="7">Checkpoint — 70 %</option>
+  <option value="8">Checkpoint — 80 %</option>
+  <option value="9">Checkpoint — 90 %</option>
+ </select>
+ <button id="adminCheckpointGo">🚩 ALLER À CE CHECKPOINT</button>
 </div>
 
 <div id="screen"><div id="panel"></div></div>
@@ -151,6 +210,7 @@ loadGame();
 
 function showAdminLogin(){
  playing=false;
+ updateAdminCheckpointPanel();
  screen.style.display="flex";
 
  document.getElementById("panel").innerHTML=`
@@ -818,6 +878,64 @@ function hideStarsBeforeProgress(){
 }
 
 /* =========================================
+   NAVIGATION ADMIN ENTRE CHECKPOINTS
+========================================= */
+
+const adminCheckpointPanel=document.getElementById("adminCheckpointPanel");
+const adminCheckpointSelect=document.getElementById("adminCheckpointSelect");
+const adminCheckpointGo=document.getElementById("adminCheckpointGo");
+
+function updateAdminCheckpointPanel(){
+ const visible=adminMode&&level===101&&playing;
+
+ adminCheckpointPanel.style.display=visible?"block":"none";
+
+ if(visible){
+  adminCheckpointSelect.value=String(bonusCheckpoint);
+ }
+}
+
+function goToAdminCheckpoint(){
+ if(!adminMode||level!==101||!playing)return;
+
+ const selected=Math.max(
+  0,
+  Math.min(9,Number(adminCheckpointSelect.value)||0)
+ );
+
+ // Le checkpoint choisi devient le dernier checkpoint de cette partie.
+ bonusCheckpoint=selected;
+ checkpointProgress=total*selected/10;
+ nextCheckpointIndex=selected+1;
+
+ // Téléportation directe au checkpoint.
+ progress=checkpointProgress;
+
+ // Remise à zéro des mouvements.
+ speed=0;
+ jumpHeight=0;
+ jumpVelocity=0;
+ jumpPressed=false;
+ keys={};
+ regulatorOn=false;
+
+ // Reconstruction du parcours à la position choisie.
+ buildLevel();
+
+ // Les étoiles situées avant la position choisie ne sont pas récupérables.
+ hideStarsBeforeProgress();
+
+ percent.textContent=Math.floor(progress/total*100);
+ starText.textContent=totalStars+starsCount;
+
+ updateCart();
+ updateSpeedDisplay();
+ updateAdminCheckpointPanel();
+}
+
+adminCheckpointGo.addEventListener("click",goToAdminCheckpoint);
+
+/* =========================================
    CHARETTE
 ========================================= */
 
@@ -1123,7 +1241,9 @@ function update(delta=1){
     toy.group.rotation.x+=.018*dt;
     toy.group.rotation.y+=.025*dt;
 
-    if(toy.group.position.y<=-3)toy.landed=true;
+    if(toy.group.position.y<=-3){
+     toy.landed=true;
+    }
    }
   }
  }
@@ -1139,21 +1259,14 @@ function update(delta=1){
 
  percent.textContent=Math.floor(progress/total*100);
 
- if(level===101){
-  const t=progress/total;
-
-  if(t<.15)bonusStage="EXTÉRIEUR";
-  else if(t<.34)bonusStage="MAGASIN DE JOUETS";
-  else if(t<.54)bonusStage="FABRIQUE";
-  else if(t<.82)bonusStage="COUR DES CAMIONS";
-  else bonusStage="RETOUR À LA MAISON";
- }
-
  updateSpeedDisplay();
 
  if(progress>=total){
-  if(level===101)beginBonusEnding();
-  else endLevel(true);
+  if(level===101){
+   beginBonusEnding();
+  }else{
+   endLevel(true);
+  }
  }
 }
 
@@ -1163,19 +1276,24 @@ function update(delta=1){
 
 function updateCamera(){
  const p=track(progress);
- const ahead=track(Math.min(total,progress+5));
+ const ahead=track(Math.min(total,progress+2));
 
  const direction=new THREE.Vector3(
-  ahead.x-p.x,ahead.y-p.y,ahead.z-p.z
+  ahead.x-p.x,
+  ahead.y-p.y,
+  ahead.z-p.z
  ).normalize();
 
- const trackYaw=Math.atan2(direction.x,direction.z);
- const viewYaw=trackYaw+cameraOrbit;
+ const rotated=new THREE.Vector3(
+  direction.x*Math.cos(cameraOrbit)-direction.z*Math.sin(cameraOrbit),
+  direction.y,
+  direction.x*Math.sin(cameraOrbit)+direction.z*Math.cos(cameraOrbit)
+ );
 
  const target=new THREE.Vector3(
-  p.x-Math.sin(viewYaw)*CAMERA_DISTANCE,
-  p.y+5+jumpHeight*.35,
-  p.z-Math.cos(viewYaw)*CAMERA_DISTANCE
+  p.x-rotated.x*CAMERA_DISTANCE,
+  p.y+5+jumpHeight*.4,
+  p.z-rotated.z*CAMERA_DISTANCE
  );
 
  camera.position.lerp(target,.12);
@@ -1193,6 +1311,7 @@ function updateCamera(){
 
 function beginBonusEnding(){
  playing=false;
+ updateAdminCheckpointPanel();
  bonusEnding=true;
  endingTime=0;
  speed=0;
@@ -1259,6 +1378,7 @@ function animateEnding(dt){
 
 function showMenu(){
  playing=false;
+ updateAdminCheckpointPanel();
  bonusEnding=false;
  screen.style.display="flex";
 
@@ -1292,6 +1412,7 @@ function showMenu(){
 
 function showLevels(){
  playing=false;
+ updateAdminCheckpointPanel();
  screen.style.display="flex";
 
  let html=`
@@ -1361,6 +1482,7 @@ function restartAdminFiveMetersBack(){
 
  screen.style.display="none";
  playing=true;
+ updateAdminCheckpointPanel();
 
  updateCart();
  updateSpeedDisplay();
@@ -1391,6 +1513,7 @@ function restartFromCheckpoint(){
 
  screen.style.display="none";
  playing=true;
+ updateAdminCheckpointPanel();
 
  updateCart();
  updateSpeedDisplay();
@@ -1431,6 +1554,7 @@ function startLevel(n){
  screen.style.display="none";
 
  buildLevel();
+ updateAdminCheckpointPanel();
 
  // Si le joueur revient au niveau bonus, il repart de son dernier checkpoint.
  if(level===101&&bonusCheckpoint>0){
@@ -1446,6 +1570,7 @@ function startLevel(n){
 
 function endLevel(won){
  playing=false;
+ updateAdminCheckpointPanel();
  screen.style.display="flex";
 
  if(won){
