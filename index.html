@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -370,28 +369,15 @@ function smooth(a,b,t){
 function bonusTrack(z){
  const t=THREE.MathUtils.clamp(z/total,0,1);
 
- // Virages successifs sur toute la longueur.
  let x=
   Math.sin(t*Math.PI*10)*10+
   Math.sin(t*Math.PI*19)*4+
   Math.sin(t*Math.PI*31)*1.8;
 
- // Hauteur de base du parcours.
  let y=4+
   Math.sin(t*Math.PI*8)*1.5+
   Math.sin(t*Math.PI*18)*.8;
 
- /*
-   Les cinq parties du niveau 101 :
-   1. Extérieur
-   2. Magasin de jouets
-   3. Fabrique
-   4. Cour des camions
-   5. Retour à la maison
-
-   Dix bosses verticales sont créées dans chacune.
-   Total : 50 bosses.
- */
  const sections=[
   [0,.15],
   [.15,.34],
@@ -406,27 +392,18 @@ function bonusTrack(z){
   const sectionLength=end-start;
 
   for(let i=0;i<10;i++){
-   // Position de chaque bosse dans sa partie.
    const center=start+(i+.5)*(sectionLength/10);
-
-   // Largeur de la bosse.
    const width=sectionLength/10*.24;
-
    const distance=(t-center)/width;
 
    if(Math.abs(distance)<2.5){
-    // Courbe douce : la bosse monte puis redescend.
     const influence=Math.exp(-distance*distance*1.35);
-
-    // Hauteurs variées pour rendre le parcours moins régulier.
     const height=1.7+(i%4)*.42+(sectionIndex%2)*.25;
-
     y+=height*influence;
    }
   }
  }
 
- // Deux grands loopings verticaux.
  const loop1=.25;
  const loop2=.67;
  const loopWidth=.075;
@@ -445,7 +422,6 @@ function bonusTrack(z){
   }
  }
 
- // Courbes supplémentaires dans la cour des camions.
  x+=Math.sin(t*Math.PI*6)*5;
 
  return {x,y,z};
@@ -909,7 +885,6 @@ function buildLevel(){
   for(let i=0;i<9;i++)addTruck(4450+i*225,i);
   for(let i=0;i<7;i++)addFallingToy(4620+i*235,i);
 
-  // Obstacles répartis sur tout le niveau bonus.
   for(let i=0;i<24;i++){
    const z=250+i*310;
    if(z<total-250)addObstacle(z,i+101);
@@ -1276,6 +1251,48 @@ function showLevels(){
 }
 
 /* =========================================
+   REDÉMARRAGE ADMIN 3 MÈTRES EN ARRIÈRE
+========================================= */
+
+function restartAdminThreeMetersBack(){
+ if(!adminMode)return;
+
+ // On mémorise la position située 3 mètres avant la défaite.
+ const restartPosition=Math.max(0,progress-3);
+
+ // On arrête complètement la charette.
+ speed=0;
+ jumpHeight=0;
+ jumpVelocity=0;
+ jumpPressed=false;
+ keys={};
+ regulatorOn=false;
+
+ // On replace la progression avant de reconstruire le niveau.
+ progress=restartPosition;
+
+ // On garde le nombre d'étoiles déjà récupérées.
+ // Les étoiles situées avant la nouvelle position sont masquées.
+ buildLevel();
+
+ for(const star of stars){
+  if(star.z<progress){
+   star.taken=true;
+   star.mesh.visible=false;
+  }
+ }
+
+ percent.textContent=Math.floor(progress/total*100);
+ starText.textContent=totalStars+starsCount;
+
+ screen.style.display="none";
+ playing=true;
+
+ updateCart();
+ updateSpeedDisplay();
+}
+
+/* =========================================
    DÉMARRER / TERMINER UN NIVEAU
 ========================================= */
 
@@ -1354,11 +1371,18 @@ function endLevel(won){
    <h2>${level===101?"Un camion ou un obstacle t'a bloqué le passage !":"Tu as rencontré un obstacle !"}</h2>
    <p>Essaie de sauter au bon moment avec ESPACE.</p>
    <button id="retry">RÉESSAYER</button>
+   ${adminMode?'<button id="retryBack3">↩️ RECOMMENCER 3 M EN ARRIÈRE</button>':""}
    <button id="levelsButton">NIVEAUX</button>
    <button id="menuButton">MENU PRINCIPAL</button>
   `;
 
   document.getElementById("retry").onclick=()=>startLevel(level);
+
+  // Ce bouton n'existe que dans le popup du mode Admin.
+  if(adminMode){
+   document.getElementById("retryBack3").onclick=restartAdminThreeMetersBack;
+  }
+
   document.getElementById("levelsButton").onclick=showLevels;
   document.getElementById("menuButton").onclick=showMenu;
  }
