@@ -51,7 +51,7 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
  <div class="info">⭐ <span id="stars">0</span></div>
 </div>
 
-<div id="help">↑ Accélérer · ↓ Freiner · ESPACE : sauter · R : recommencer · ← → : tourner la vue · C : Régulateur</div>
+<div id="help">↑ Avancer · ↓ Reculer · ESPACE : sauter · R : recommencer · ← → : tourner la vue · C : Régulateur</div>
 
 <div id="speedPanel">
  <div id="speedValue">0</div>
@@ -61,7 +61,7 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 
 <div id="mobile">
  <button id="accelerate">▲</button>
- <button id="brake">▼</button>
+ <button id="reverse">▼</button>
  <button id="jump">⬆</button>
  <button id="cameraLeft" class="cameraButton">↶</button>
  <button id="cameraRight" class="cameraButton">↷</button>
@@ -100,6 +100,12 @@ let continueLevel=1;
 let totalStars=0;
 let bonusUnlocked=false;
 
+// Numéro du dernier checkpoint atteint dans le niveau 101.
+// 0 = départ, 1 = 10 %, 2 = 20 %, etc.
+let bonusCheckpoint=0;
+let checkpointProgress=0;
+let nextCheckpointIndex=1;
+
 function saveGame(){
  if(adminMode)return;
 
@@ -108,7 +114,8 @@ function saveGame(){
   unlocked,
   continueLevel,
   totalStars,
-  bonusUnlocked
+  bonusUnlocked,
+  bonusCheckpoint
  };
 
  try{
@@ -130,6 +137,7 @@ function loadGame(){
   continueLevel=Math.max(1,Math.min(101,Number(data.continueLevel)||1));
   totalStars=Math.max(0,Number(data.totalStars)||0);
   bonusUnlocked=data.bonusUnlocked===true;
+  bonusCheckpoint=Math.max(0,Math.min(9,Number(data.bonusCheckpoint)||0));
  }catch(error){
   console.warn("Sauvegarde illisible :",error);
  }
@@ -752,6 +760,64 @@ function buildTrack(){
 }
 
 /* =========================================
+   CHECKPOINTS DU NIVEAU BONUS
+========================================= */
+
+function buildCheckpoints(){
+ if(level!==101)return;
+
+ // Un portique vert et doré à chaque tranche de 10 %.
+ // Le checkpoint final à 100 % correspond à l'arrivée.
+ for(let i=1;i<=9;i++){
+  const z=total*i/10;
+  const p=track(z);
+  const group=new THREE.Group();
+
+  addBox(group,-2.5,1.5,0,.35,3,.35,0x22c55e);
+  addBox(group,2.5,1.5,0,.35,3,.35,0x22c55e);
+  addBox(group,0,3,0,5.35,.4,.45,0xf5c400);
+
+  const beacon=new THREE.Mesh(
+   new THREE.OctahedronGeometry(.55),
+   new THREE.MeshStandardMaterial({
+    color:0xf5c400,
+    emissive:0xf5c400,
+    emissiveIntensity:.65
+   })
+  );
+
+  beacon.position.set(0,3.85,0);
+  group.add(beacon);
+
+  group.position.set(p.x,p.y-.1,p.z);
+  scene.add(group);
+  environment.push(group);
+ }
+}
+
+function updateCheckpoint(){
+ if(level!==101)return;
+
+ while(nextCheckpointIndex<=9&&progress>=total*nextCheckpointIndex/10){
+  bonusCheckpoint=nextCheckpointIndex;
+  checkpointProgress=total*bonusCheckpoint/10;
+
+  nextCheckpointIndex=bonusCheckpoint+1;
+
+  saveGame();
+ }
+}
+
+function hideStarsBeforeProgress(){
+ for(const star of stars){
+  if(star.z<progress){
+   star.taken=true;
+   star.mesh.visible=false;
+  }
+ }
+}
+
+/* =========================================
    CHARETTE
 ========================================= */
 
@@ -897,6 +963,7 @@ function buildLevel(){
  }
 
  buildTrack();
+ buildCheckpoints();
  buildStars();
 
  if(level!==101){
@@ -914,10 +981,10 @@ function buildLevel(){
 
  updateCart();
 
- const p=track(0);
+ const p=track(progress);
  cameraOrbit=0;
- camera.position.set(p.x,p.y+5,-10);
- camera.lookAt(p.x,p.y+1,8);
+ camera.position.set(p.x,p.y+5,p.z-10);
+ camera.lookAt(p.x,p.y+1,p.z+8);
 
  updateRegulatorButton();
 }
@@ -956,7 +1023,7 @@ function currentSpeedLimit(){
 }
 
 function updateSpeedDisplay(){
- speedValue.textContent=Math.round(speed*150);
+ speedValue.textContent=Math.round(Math.abs(speed)*150);
  updateRegulatorButton();
 }
 
@@ -987,12 +1054,19 @@ function update(delta=1){
 
  const dt=Math.min(delta,2);
 
- if(keys.ArrowUp||keys.w)speed+=.006*dt;
- else speed-=.002*dt;
+ // Avancer : accélération.
+ // Sans touche : ralentissement naturel.
+ // Reculer : vitesse négative.
+ if(keys.ArrowUp||keys.w){
+  speed+=.006*dt;
+ }else if(keys.ArrowDown||keys.s){
+  speed-=.006*dt;
+ }else{
+  if(speed>0)speed=Math.max(0,speed-.002*dt);
+  else if(speed<0)speed=Math.min(0,speed+.002*dt);
+ }
 
- if(keys.ArrowDown||keys.s)speed-=.008*dt;
-
- speed=THREE.MathUtils.clamp(speed,0,currentSpeedLimit());
+ speed=THREE.MathUtils.clamp(speed,-.18,currentSpeedLimit());
 
  if(jumpHeight>0||jumpVelocity>0){
   jumpHeight+=jumpVelocity*dt;
@@ -1005,7 +1079,12 @@ function update(delta=1){
  }
 
  progress+=speed*dt;
+ progress=THREE.MathUtils.clamp(progress,0,total);
  updateCart();
+
+ // Activation des checkpoints du niveau 101.
+ // Le checkpoint atteint reste acquis même après une défaite.
+ updateCheckpoint();
 
  for(const o of obstacles){
   if(!o.hit&&Math.abs(o.z-progress)<1.8){
@@ -1127,6 +1206,9 @@ function showFinalEnding(){
  bonusEnding=false;
  bonusUnlocked=true;
  continueLevel=101;
+ bonusCheckpoint=0;
+ checkpointProgress=0;
+ nextCheckpointIndex=1;
  totalStars+=starsCount;
  saveGame();
 
@@ -1251,16 +1333,15 @@ function showLevels(){
 }
 
 /* =========================================
-   REDÉMARRAGE ADMIN 3 MÈTRES EN ARRIÈRE
+   REDÉMARRAGE ADMIN 5 MÈTRES EN ARRIÈRE
 ========================================= */
 
-function restartAdminThreeMetersBack(){
- if(!adminMode)return;
+function restartAdminFiveMetersBack(){
+ if(!adminMode||level!==101&&level<1)return;
 
- // On mémorise la position située 3 mètres avant la défaite.
- const restartPosition=Math.max(0,progress-3);
+ // On replace la charette cinq mètres avant la position de la défaite.
+ const restartPosition=Math.max(0,progress-5);
 
- // On arrête complètement la charette.
  speed=0;
  jumpHeight=0;
  jumpVelocity=0;
@@ -1268,19 +1349,42 @@ function restartAdminThreeMetersBack(){
  keys={};
  regulatorOn=false;
 
- // On replace la progression avant de reconstruire le niveau.
  progress=restartPosition;
 
- // On garde le nombre d'étoiles déjà récupérées.
- // Les étoiles situées avant la nouvelle position sont masquées.
+ // buildLevel reconstruit le décor et les obstacles.
+ // Le nombre d'étoiles déjà récupérées reste inchangé.
  buildLevel();
+ hideStarsBeforeProgress();
 
- for(const star of stars){
-  if(star.z<progress){
-   star.taken=true;
-   star.mesh.visible=false;
-  }
- }
+ percent.textContent=Math.floor(progress/total*100);
+ starText.textContent=totalStars+starsCount;
+
+ screen.style.display="none";
+ playing=true;
+
+ updateCart();
+ updateSpeedDisplay();
+}
+
+/* =========================================
+   REPRISE AU DERNIER CHECKPOINT
+========================================= */
+
+function restartFromCheckpoint(){
+ if(level!==101)return;
+
+ // Le checkpoint est conservé après une défaite.
+ progress=checkpointProgress;
+
+ speed=0;
+ jumpHeight=0;
+ jumpVelocity=0;
+ jumpPressed=false;
+ keys={};
+ regulatorOn=false;
+
+ buildLevel();
+ hideStarsBeforeProgress();
 
  percent.textContent=Math.floor(progress/total*100);
  starText.textContent=totalStars+starsCount;
@@ -1311,6 +1415,15 @@ function startLevel(n){
  cameraOrbit=0;
  regulatorOn=false;
  bonusEnding=false;
+
+ if(level===101){
+  checkpointProgress=8000*bonusCheckpoint/10;
+  nextCheckpointIndex=bonusCheckpoint+1;
+ }else{
+  checkpointProgress=0;
+  nextCheckpointIndex=1;
+ }
+
  playing=true;
 
  percent.textContent=0;
@@ -1318,6 +1431,15 @@ function startLevel(n){
  screen.style.display="none";
 
  buildLevel();
+
+ // Si le joueur revient au niveau bonus, il repart de son dernier checkpoint.
+ if(level===101&&bonusCheckpoint>0){
+  progress=checkpointProgress;
+  hideStarsBeforeProgress();
+  percent.textContent=Math.floor(progress/total*100);
+  updateCart();
+ }
+
  saveGame();
  updateSpeedDisplay();
 }
@@ -1366,21 +1488,31 @@ function endLevel(won){
    saveGame();
   }
 
+  const checkpointPercent=level===101
+   ?Math.round(checkpointProgress/total*100)
+   :0;
+
   document.getElementById("panel").innerHTML=`
    <h1>💥 Oups !</h1>
    <h2>${level===101?"Un camion ou un obstacle t'a bloqué le passage !":"Tu as rencontré un obstacle !"}</h2>
    <p>Essaie de sauter au bon moment avec ESPACE.</p>
+   ${level===101?`<p>🚩 Dernier checkpoint atteint : <strong>${checkpointPercent}%</strong></p>`:""}
    <button id="retry">RÉESSAYER</button>
-   ${adminMode?'<button id="retryBack3">↩️ RECOMMENCER 3 M EN ARRIÈRE</button>':""}
+   ${level===101?'<button id="retryCheckpoint">🚩 REPRENDRE AU CHECKPOINT</button>':""}
+   ${adminMode?'<button id="retryBack5">↩️ RECOMMENCER 5 M EN ARRIÈRE</button>':""}
    <button id="levelsButton">NIVEAUX</button>
    <button id="menuButton">MENU PRINCIPAL</button>
   `;
 
   document.getElementById("retry").onclick=()=>startLevel(level);
 
-  // Ce bouton n'existe que dans le popup du mode Admin.
+  if(level===101){
+   document.getElementById("retryCheckpoint").onclick=restartFromCheckpoint;
+  }
+
+  // Ce bouton est créé uniquement dans le popup de défaite du mode Admin.
   if(adminMode){
-   document.getElementById("retryBack3").onclick=restartAdminThreeMetersBack;
+   document.getElementById("retryBack5").onclick=restartAdminFiveMetersBack;
   }
 
   document.getElementById("levelsButton").onclick=showLevels;
@@ -1447,7 +1579,7 @@ function mobileButton(id,key){
 }
 
 mobileButton("accelerate","ArrowUp");
-mobileButton("brake","ArrowDown");
+mobileButton("reverse","ArrowDown");
 mobileButton("jump","jump");
 mobileButton("cameraLeft","ArrowLeft");
 mobileButton("cameraRight","ArrowRight");
