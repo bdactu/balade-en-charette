@@ -203,8 +203,6 @@ let continueLevel=1;
 let totalStars=0;
 let bonusUnlocked=false;
 
-// Numéro du dernier checkpoint atteint dans le niveau 101.
-// 0 = départ, 1 = 10 %, 2 = 20 %, etc.
 let bonusCheckpoint=0;
 let checkpointProgress=0;
 let nextCheckpointIndex=1;
@@ -869,8 +867,6 @@ function buildTrack(){
 function buildCheckpoints(){
  if(level!==101)return;
 
- // Un portique vert et doré à chaque tranche de 10 %.
- // Le checkpoint final à 100 % correspond à l'arrivée.
  for(let i=1;i<=9;i++){
   const z=total*i/10;
   const p=track(z);
@@ -1154,9 +1150,6 @@ function update(delta=1){
 
  const dt=Math.min(delta,2);
 
- // Avancer : accélération.
- // Sans touche : ralentissement naturel.
- // Reculer : vitesse négative.
  if(keys.ArrowUp||keys.w){
   speed+=.006*dt;
  }else if(keys.ArrowDown||keys.s){
@@ -1182,8 +1175,6 @@ function update(delta=1){
  progress=THREE.MathUtils.clamp(progress,0,total);
  updateCart();
 
- // Activation des checkpoints du niveau 101.
- // Le checkpoint atteint reste acquis même après une défaite.
  updateCheckpoint();
 
  for(const o of obstacles){
@@ -1439,7 +1430,6 @@ function showLevels(){
 function restartAdminFiveMetersBack(){
  if(!adminMode||level!==101&&level<1)return;
 
- // On replace la charette cinq mètres avant la position de la défaite.
  const restartPosition=Math.max(0,progress-5);
 
  speed=0;
@@ -1451,8 +1441,6 @@ function restartAdminFiveMetersBack(){
 
  progress=restartPosition;
 
- // buildLevel reconstruit le décor et les obstacles.
- // Le nombre d'étoiles déjà récupérées reste inchangé.
  buildLevel();
  hideStarsBeforeProgress();
 
@@ -1473,7 +1461,6 @@ function restartAdminFiveMetersBack(){
 function restartFromCheckpoint(){
  if(level!==101)return;
 
- // Le checkpoint est conservé après une défaite.
  progress=checkpointProgress;
 
  speed=0;
@@ -1506,6 +1493,17 @@ function startLevel(n){
  if(!adminMode&&n<=100&&n>unlocked)return;
 
  level=n;
+
+ // CORRECTION DU COMPTEUR DE NIVEAU
+ // Le HUD affiche désormais le niveau réellement lancé.
+ if(level===101){
+  levelHud.textContent="BONUS";
+  levelMax.textContent="";
+ }else{
+  levelHud.textContent=level;
+  levelMax.textContent="/100";
+ }
+
  continueLevel=n;
  progress=0;
  speed=0;
@@ -1532,7 +1530,6 @@ function startLevel(n){
 
  buildLevel();
 
- // Si le joueur revient au niveau bonus, il repart de son dernier checkpoint.
  if(level===101&&bonusCheckpoint>0){
   progress=checkpointProgress;
   hideStarsBeforeProgress();
@@ -1610,7 +1607,6 @@ function endLevel(won){
    document.getElementById("retryCheckpoint").onclick=restartFromCheckpoint;
   }
 
-  // Ce bouton est créé uniquement dans le popup de défaite du mode Admin.
   if(adminMode){
    document.getElementById("retryBack5").onclick=restartAdminFiveMetersBack;
   }
