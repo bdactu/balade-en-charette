@@ -70,6 +70,25 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
  display:none;
  background:#000;
 }
+
+#fullscreenButton{position:fixed;right:12px;bottom:132px;z-index:4;font-size:12px;padding:10px 13px;margin:0;background:#f5c400}
+#localEditor{position:fixed;inset:0;z-index:8;display:none;background:#07172b;color:white;padding:12px;overflow:auto}
+#editorHeader{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+#editorWorkspace{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:12px;min-height:calc(100vh - 90px)}
+#editorCanvasWrap{position:relative;background:#102b46;border:1px solid #ffffff55;border-radius:14px;overflow:hidden;min-height:480px}
+#editorCanvas{width:100%;height:100%;min-height:480px;display:block;touch-action:none}
+#editorSidebar{background:#102b46;border:1px solid #ffffff55;border-radius:14px;padding:12px;overflow:auto}
+#editorPalette{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.editorPiece{margin:0;padding:10px 5px;font-size:12px;min-height:58px}
+#editorSelection{font-size:13px;line-height:1.6;margin-top:12px}
+#editorTestBar{display:none;position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:10;background:#102b46;border:1px solid #fff8;border-radius:14px;padding:8px}
+@media(max-width:700px){
+ #fullscreenButton{bottom:125px;right:10px;font-size:10px;padding:8px}
+ #editorWorkspace{grid-template-columns:1fr;min-height:auto}
+ #editorCanvasWrap,#editorCanvas{min-height:52vh}
+ #editorSidebar{max-height:34vh}
+}
+
 @media(max-width:700px){
  #mobile{display:flex}
  #help{bottom:145px;font-size:10px;max-width:95%;line-height:1.5}
@@ -102,6 +121,8 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 
 <div id="help">↑ Avancer · ↓ Reculer · ESPACE : sauter · R : recommencer · ← → : tourner la vue · C : Régulateur</div>
 
+<button id="fullscreenButton" type="button">⛶ PLEIN ÉCRAN</button>
+
 <div id="speedPanel">
  <div id="speedValue">0</div>
  <div id="speedLabel">KM/H</div>
@@ -130,6 +151,27 @@ input{display:block;width:min(360px,100%);margin:10px auto;padding:13px;border-r
 </div>
 
 <div id="screen"><div id="panel"></div></div>
+
+<div id="localEditor">
+ <div id="editorHeader">
+  <div><button id="editorBack">← ADMIN</button><button id="editorSave">💾 SAUVEGARDER</button></div>
+  <div><strong id="editorName">Nouveau niveau</strong></div>
+  <div><button id="editorViewTop">🗺️ VUE DE DESSUS</button><button id="editorView3D">🎢 VUE 3D</button><button id="editorTest">🎮 TESTER</button></div>
+ </div>
+ <div id="editorWorkspace">
+  <div id="editorCanvasWrap"><canvas id="editorCanvas"></canvas></div>
+  <aside id="editorSidebar">
+   <h2>🧰 Éléments</h2>
+   <p class="smallText">Glisse un élément sur la carte ou clique dessus pour l'ajouter.</p>
+   <div id="editorPalette"></div>
+   <div id="editorSelection"></div>
+   <hr>
+   <button id="editorNew">＋ NOUVEAU NIVEAU</button>
+   <button id="editorManage">📚 MES NIVEAUX</button>
+  </aside>
+ </div>
+</div>
+<div id="editorTestBar"><button id="editorTestReturn">↩ RETOUR À L'ÉDITEUR</button></div>
 
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -475,113 +517,84 @@ function smooth(a,b,t){
    BOSSES VERTICALES DU NIVEAU BONUS
 ========================================= */
 
+
+const VERTICAL_LOOP_RADIUS=3.8;
+const VERTICAL_LOOP_LENGTH=Math.PI*2*VERTICAL_LOOP_RADIUS;
+function verticalLoopPositions(){
+ const fractions=level===101?[.105,.505]:[.145,.535];
+ return fractions.map(f=>total*f).sort((a,b)=>a-b);
+}
+function withVerticalLoops(routeZ,baseFunction){
+ const starts=verticalLoopPositions();
+ let completed=0;
+ for(const start of starts){
+  if(routeZ>=start&&routeZ<=start+VERTICAL_LOOP_LENGTH){
+   const physicalStart=start-completed*VERTICAL_LOOP_LENGTH;
+   const base=baseFunction(physicalStart);
+   const angle=(routeZ-start)/VERTICAL_LOOP_LENGTH*Math.PI*2;
+   return {
+    x:base.x,
+    y:base.y+VERTICAL_LOOP_RADIUS*(1-Math.cos(angle)),
+    z:base.z+VERTICAL_LOOP_RADIUS*Math.sin(angle)
+   };
+  }
+  if(routeZ>start+VERTICAL_LOOP_LENGTH)completed++;
+ }
+ return baseFunction(routeZ-completed*VERTICAL_LOOP_LENGTH);
+}
 function bonusTrack(z){
- const t=THREE.MathUtils.clamp(z/total,0,1);
-
- let x=
-  Math.sin(t*Math.PI*10)*10+
-  Math.sin(t*Math.PI*19)*4+
-  Math.sin(t*Math.PI*31)*1.8;
-
- let y=4+
-  Math.sin(t*Math.PI*8)*1.5+
-  Math.sin(t*Math.PI*18)*.8;
-
- const sections=[
-  [0,.15],
-  [.15,.34],
-  [.34,.54],
-  [.54,.82],
-  [.82,1]
- ];
-
- for(let sectionIndex=0;sectionIndex<sections.length;sectionIndex++){
-  const start=sections[sectionIndex][0];
-  const end=sections[sectionIndex][1];
-  const sectionLength=end-start;
-
-  for(let i=0;i<10;i++){
-   const center=start+(i+.5)*(sectionLength/10);
-   const width=sectionLength/10*.24;
-   const distance=(t-center)/width;
-
-   if(Math.abs(distance)<2.5){
-    const influence=Math.exp(-distance*distance*1.35);
-    const height=1.7+(i%4)*.42+(sectionIndex%2)*.25;
-    y+=height*influence;
+ return withVerticalLoops(z,physicalZ=>{
+  const t=THREE.MathUtils.clamp(physicalZ/total,0,1);
+  let x=Math.sin(t*Math.PI*10)*10+Math.sin(t*Math.PI*19)*4+Math.sin(t*Math.PI*31)*1.8;
+  let y=4+Math.sin(t*Math.PI*8)*1.5+Math.sin(t*Math.PI*18)*.8;
+  const sections=[[0,.15],[.15,.34],[.34,.54],[.54,.82],[.82,1]];
+  for(let sectionIndex=0;sectionIndex<sections.length;sectionIndex++){
+   const start=sections[sectionIndex][0],end=sections[sectionIndex][1],sectionLength=end-start;
+   for(let i=0;i<10;i++){
+    const center=start+(i+.5)*(sectionLength/10),width=sectionLength/10*.24;
+    const distance=(t-center)/width;
+    if(Math.abs(distance)<2.5){
+     const influence=Math.exp(-distance*distance*1.35);
+     const height=1.7+(i%4)*.42+(sectionIndex%2)*.25;
+     y+=height*influence;
+    }
    }
   }
- }
-
- const loop1=.25;
- const loop2=.67;
- const loopWidth=.075;
-
- for(const center of [loop1,loop2]){
-  const start=center-loopWidth/2;
-  const end=center+loopWidth/2;
-
-  if(t>=start&&t<=end){
-   const q=(t-start)/loopWidth;
-   const angle=q*Math.PI*2;
-   const fade=Math.sin(Math.PI*q);
-
-   y+=5.5*(1-Math.cos(angle))*fade;
-   x+=Math.sin(angle)*2.5*fade;
+  const loop1=.25,loop2=.67,loopWidth=.075;
+  for(const center of [loop1,loop2]){
+   const start=center-loopWidth/2,end=center+loopWidth/2;
+   if(t>=start&&t<=end){
+    const q=(t-start)/loopWidth,angle=q*Math.PI*2,fade=Math.sin(Math.PI*q);
+    y+=5.5*(1-Math.cos(angle))*fade;
+    x+=Math.sin(angle)*2.5*fade;
+   }
   }
- }
-
- x+=Math.sin(t*Math.PI*6)*5;
-
- return {x,y,z};
+  x+=Math.sin(t*Math.PI*6)*5;
+  return {x,y,z:physicalZ};
+ });
 }
-
 function track(z){
  if(level===101)return bonusTrack(z);
-
- const d=difficulty();
-
- let x=
-  Math.sin(z*(.012+d*.006))*(7+d*8)+
-  Math.sin(z*(.027+d*.012))*2+
-  Math.sin(z*.045+d)*1.3+
-  Math.sin(z*.008)*3;
-
- let y=
-  3+
-  Math.sin(z*.009)*2.5+
-  Math.sin(z*.023)*.6+
-  Math.sin(z*.015)*d*1.3;
-
- const turnCenters=[total*.12,total*.28,total*.47,total*.68,total*.86];
-
- for(let i=0;i<turnCenters.length;i++){
-  const center=turnCenters[i];
-  const strength=3.5+(i%2)*2;
-
-  x+=Math.sin((z-center)*.075)*strength*
-    Math.exp(-Math.pow((z-center)/15,2));
- }
-
- const loopCenters=[total*.36,total*.72];
- const loopRadius=4.2+d*.7;
- const loopWidth=27;
-
- for(const center of loopCenters){
-  const start=center-loopWidth/2;
-  const end=center+loopWidth/2;
-
-  if(z>=start&&z<=end){
-   const t=(z-start)/loopWidth;
-   const angle=t*Math.PI*2;
-   const fade=Math.sin(Math.PI*t);
-
-   x+=Math.sin(angle)*loopRadius*fade;
-   y+=loopRadius*(1-Math.cos(angle))*fade;
+ return withVerticalLoops(z,physicalZ=>{
+  const d=difficulty();
+  let x=Math.sin(physicalZ*(.012+d*.006))*(7+d*8)+Math.sin(physicalZ*(.027+d*.012))*2+Math.sin(physicalZ*.045+d)*1.3+Math.sin(physicalZ*.008)*3;
+  let y=3+Math.sin(physicalZ*.009)*2.5+Math.sin(physicalZ*.023)*.6+Math.sin(physicalZ*.015)*d*1.3;
+  const turnCenters=[total*.12,total*.28,total*.47,total*.68,total*.86];
+  for(let i=0;i<turnCenters.length;i++){
+   const center=turnCenters[i],strength=3.5+(i%2)*2;
+   x+=Math.sin((physicalZ-center)*.075)*strength*Math.exp(-Math.pow((physicalZ-center)/15,2));
   }
- }
-
- return {x,y,z};
+  const loopCenters=[total*.36,total*.72],loopRadius=4.2+d*.7,loopWidth=27;
+  for(const center of loopCenters){
+   const start=center-loopWidth/2,end=center+loopWidth/2;
+   if(physicalZ>=start&&physicalZ<=end){
+    const t=(physicalZ-start)/loopWidth,angle=t*Math.PI*2,fade=Math.sin(Math.PI*t);
+    x+=Math.sin(angle)*loopRadius*fade;
+    y+=loopRadius*(1-Math.cos(angle))*fade;
+   }
+  }
+  return {x,y,z:physicalZ};
+ });
 }
 
 /* =========================================
@@ -1363,7 +1376,7 @@ function showMenu(){
   <button id="continue">JOUER</button>
   <button id="showLevels">CHOISIR UN NIVEAU</button>
   ${bonusUnlocked||adminMode?'<button id="bonusMenu">🎁 NIVEAU BONUS SECRET</button>':""}
-  ${adminMode?'<button id="logoutAdmin">🚪 DÉCONNEXION ADMIN</button>':'<button id="adminButton">🔐 COMPTE – ADMIN</button>'}
+  ${adminMode?'<button id="localLevelsButton">🛠️ CRÉER EN LOCAL</button><button id="logoutAdmin">🚪 DÉCONNEXION ADMIN</button>':'<button id="adminButton">🔐 COMPTE – ADMIN</button>'}
   <p class="smallText">💾 Progression sauvegardée automatiquement sur cet appareil.</p>
  `;
 
@@ -1724,6 +1737,276 @@ addEventListener("resize",()=>{
  camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
 });
+
+
+/* =========================================
+   ÉDITEUR DE NIVEAUX PERSONNALISÉS EN LOCAL
+========================================= */
+const CUSTOM_LEVELS_KEY="christmasCartRide_customLevels_v1";
+const editor=document.getElementById("localEditor");
+const editorCanvas=document.getElementById("editorCanvas");
+const editorCtx=editorCanvas.getContext("2d");
+const editorPalette=document.getElementById("editorPalette");
+const editorSelection=document.getElementById("editorSelection");
+const editorName=document.getElementById("editorName");
+let customLevels=[];
+let editorDraft=null;
+let editorView="top";
+let selectedPiece=null;
+let editorDragging=false;
+let editorDragOffset={x:0,z:0};
+let editorTestRunning=false;
+let editorTestProgress=0;
+let editorTestFrame=0;
+
+const EDITOR_TYPES=[
+ {type:"straight",label:"🛤️ Rail droit"},
+ {type:"left",label:"↰ Virage gauche"},
+ {type:"right",label:"↱ Virage droit"},
+ {type:"loop",label:"⭕ Looping 360°"},
+ {type:"bump",label:"⛰️ Bosse"},
+ {type:"crate",label:"📦 Caisse"},
+ {type:"truck",label:"🚚 Camion"},
+ {type:"gift",label:"🎁 Cadeau"},
+ {type:"star",label:"⭐ Étoile"}
+];
+function editorId(){return "piece_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,7)}
+function loadCustomLevels(){
+ try{
+  const data=JSON.parse(localStorage.getItem(CUSTOM_LEVELS_KEY)||"[]");
+  customLevels=Array.isArray(data)?data.filter(v=>v&&v.id&&Array.isArray(v.segments)):[];
+ }catch(e){customLevels=[]}
+}
+function saveCustomLevels(){
+ try{localStorage.setItem(CUSTOM_LEVELS_KEY,JSON.stringify(customLevels))}
+ catch(e){alert("Impossible d'enregistrer : l'espace de stockage local est peut-être plein.")}
+}
+function makeDraft(name="Mon niveau"){
+ return {id:editorId(),name,segments:[
+  {id:editorId(),type:"straight",x:0,z:0,rotation:0},
+  {id:editorId(),type:"straight",x:0,z:8,rotation:0},
+  {id:editorId(),type:"straight",x:0,z:16,rotation:0}
+ ]};
+}
+function openLocalLevels(){
+ playing=false;editor.style.display="none";screen.style.display="flex";
+ let html=`<h1>📚 Mes niveaux locaux</h1>
+ <p class="smallText">Ces niveaux sont enregistrés uniquement dans ce navigateur et sur cet appareil.</p>
+ <button id="newLocalLevel">＋ CRÉER UN NIVEAU</button><div style="display:grid;gap:8px;margin:15px 0">`;
+ if(!customLevels.length)html+=`<p>Aucun niveau personnalisé pour le moment.</p>`;
+ customLevels.forEach(item=>{
+  html+=`<div style="background:#ffffff16;border:1px solid #ffffff44;border-radius:12px;padding:10px">
+   <strong>${escapeEditorText(item.name)}</strong><br>
+   <span class="smallText">${item.segments.length} éléments</span><br>
+   <button data-open-custom="${item.id}">OUVRIR</button>
+   <button data-rename-custom="${item.id}">RENOMMER</button>
+   <button data-delete-custom="${item.id}">SUPPRIMER</button>
+  </div>`;
+ });
+ html+=`</div><button id="localLevelsBack">RETOUR ADMIN</button>`;
+ document.getElementById("panel").innerHTML=html;
+ document.getElementById("newLocalLevel").onclick=()=>{editorDraft=makeDraft("Niveau local "+(customLevels.length+1));openEditor()};
+ document.getElementById("localLevelsBack").onclick=showMenu;
+ document.querySelectorAll("[data-open-custom]").forEach(b=>b.onclick=()=>{
+  const item=customLevels.find(v=>v.id===b.dataset.openCustom);
+  if(item){editorDraft=JSON.parse(JSON.stringify(item));openEditor()}
+ });
+ document.querySelectorAll("[data-rename-custom]").forEach(b=>b.onclick=()=>{
+  const item=customLevels.find(v=>v.id===b.dataset.renameCustom);if(!item)return;
+  const name=prompt("Nouveau nom du niveau :",item.name);
+  if(name&&name.trim()){item.name=name.trim();saveCustomLevels();openLocalLevels()}
+ });
+ document.querySelectorAll("[data-delete-custom]").forEach(b=>b.onclick=()=>{
+  const item=customLevels.find(v=>v.id===b.dataset.deleteCustom);if(!item)return;
+  if(confirm("Supprimer « "+item.name+" » ?")){customLevels=customLevels.filter(v=>v.id!==item.id);saveCustomLevels();openLocalLevels()}
+ });
+}
+function escapeEditorText(value){
+ return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function openEditor(){
+ if(!editorDraft)return;
+ playing=false;screen.style.display="none";editor.style.display="block";
+ editorName.textContent=editorDraft.name;
+ selectedPiece=null;editorTestRunning=false;
+ buildEditorPalette();resizeEditorCanvas();drawEditor();
+}
+function buildEditorPalette(){
+ editorPalette.innerHTML="";
+ EDITOR_TYPES.forEach(item=>{
+  const b=document.createElement("button");
+  b.className="editorPiece";b.textContent=item.label;b.draggable=true;
+  b.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",item.type));
+  b.addEventListener("click",()=>addEditorPiece(item.type,0,Math.max(0,...editorDraft.segments.map(p=>p.z))+8));
+  editorPalette.appendChild(b);
+ });
+}
+function addEditorPiece(type,x,z){
+ const p={id:editorId(),type,x,z,rotation:0};
+ editorDraft.segments.push(p);selectedPiece=p.id;drawEditor();
+}
+function editorWorldToScreen(x,z){
+ const w=editorCanvas.width,h=editorCanvas.height;
+ if(editorView==="top")return {x:w/2+x*13,y:45+z*13};
+ const depth=1/(1+Math.max(0,z)*.012);
+ return {x:w/2+x*18*depth,y:60+z*8*depth};
+}
+function drawEditor(){
+ if(!editorDraft||!editorCtx)return;
+ const w=editorCanvas.width,h=editorCanvas.height;
+ editorCtx.clearRect(0,0,w,h);editorCtx.fillStyle="#0b2944";editorCtx.fillRect(0,0,w,h);
+ editorCtx.strokeStyle="#ffffff12";editorCtx.lineWidth=1;
+ const step=editorView==="top"?26:40;
+ for(let x=0;x<w;x+=step){editorCtx.beginPath();editorCtx.moveTo(x,0);editorCtx.lineTo(x,h);editorCtx.stroke()}
+ for(let y=0;y<h;y+=step){editorCtx.beginPath();editorCtx.moveTo(0,y);editorCtx.lineTo(w,y);editorCtx.stroke()}
+ editorCtx.fillStyle="#ffffff";editorCtx.font="bold 14px Arial";
+ editorCtx.fillText(editorView==="top"?"VUE DE DESSUS — glisse les éléments":"VUE 3D — aperçu en perspective",14,24);
+ const sorted=[...editorDraft.segments].sort((a,b)=>a.z-b.z);
+ // Liaison visuelle entre les rails
+ editorCtx.strokeStyle="#d9e5ef";editorCtx.lineWidth=7;editorCtx.lineCap="round";
+ for(let i=1;i<sorted.length;i++){
+  const a=editorWorldToScreen(sorted[i-1].x,sorted[i-1].z),b=editorWorldToScreen(sorted[i].x,sorted[i].z);
+  editorCtx.beginPath();editorCtx.moveTo(a.x,a.y);editorCtx.lineTo(b.x,b.y);editorCtx.stroke();
+ }
+ sorted.forEach(p=>{
+  const q=editorWorldToScreen(p.x,p.z),selected=p.id===selectedPiece;
+  const scale=editorView==="top"?1:Math.max(.45,1/(1+p.z*.012));
+  editorCtx.save();editorCtx.translate(q.x,q.y);editorCtx.rotate(p.rotation*Math.PI/180);
+  editorCtx.fillStyle=selected?"#f5c400":(p.type==="crate"?"#c52c35":p.type==="truck"?"#3978bd":p.type==="star"?"#f5c400":"#22a06b");
+  editorCtx.strokeStyle=selected?"#ffffff":"#dcecff";editorCtx.lineWidth=selected?3:1.5;
+  if(p.type==="loop"){
+   editorCtx.beginPath();editorCtx.arc(0,0,20*scale,0,Math.PI*2);editorCtx.stroke();
+   editorCtx.beginPath();editorCtx.arc(0,0,15*scale,0,Math.PI*2);editorCtx.stroke();
+  }else if(p.type==="straight"||p.type==="left"||p.type==="right"||p.type==="bump"){
+   editorCtx.fillRect(-8*scale,-20*scale,16*scale,40*scale);
+   if(p.type==="bump"){editorCtx.beginPath();editorCtx.arc(0,0,12*scale,Math.PI,Math.PI*2);editorCtx.stroke()}
+   else if(p.type!=="straight"){editorCtx.beginPath();editorCtx.moveTo(0,12*scale);editorCtx.lineTo(p.type==="left"?-13:13,-12*scale);editorCtx.stroke()}
+  }else{
+   editorCtx.fillRect(-13*scale,-13*scale,26*scale,26*scale);
+  }
+  editorCtx.restore();
+  editorCtx.fillStyle="#fff";editorCtx.font="11px Arial";editorCtx.fillText(EDITOR_TYPES.find(t=>t.type===p.type)?.label||p.type,q.x+15,q.y-12);
+ });
+ updateEditorSelection();
+}
+function updateEditorSelection(){
+ const p=editorDraft?.segments.find(v=>v.id===selectedPiece);
+ if(!p){editorSelection.innerHTML="<p>Sélectionne un élément sur la carte pour le modifier.</p>";return}
+ editorSelection.innerHTML=`<strong>Élément sélectionné</strong><br>${EDITOR_TYPES.find(t=>t.type===p.type)?.label||p.type}
+ <br><button id="pieceRotate">↻ TOURNER</button><button id="pieceDelete">🗑 SUPPRIMER</button>`;
+ document.getElementById("pieceRotate").onclick=()=>{p.rotation=(p.rotation+45)%360;drawEditor()};
+ document.getElementById("pieceDelete").onclick=()=>{editorDraft.segments=editorDraft.segments.filter(v=>v.id!==p.id);selectedPiece=null;drawEditor()};
+}
+function resizeEditorCanvas(){
+ const r=editorCanvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+ editorCanvas.width=Math.max(300,Math.floor(r.width*dpr));
+ editorCanvas.height=Math.max(300,Math.floor(r.height*dpr));
+ editorCtx.setTransform(dpr,0,0,dpr,0,0);
+ // Coordinates are CSS pixels after applying DPR scaling.
+ editorCanvas.width=Math.max(300,Math.floor(r.width));
+ editorCanvas.height=Math.max(300,Math.floor(r.height));
+ drawEditor();
+}
+function canvasPoint(e){
+ const r=editorCanvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};
+}
+function findEditorPiece(point){
+ for(let i=editorDraft.segments.length-1;i>=0;i--){
+  const p=editorDraft.segments[i],q=editorWorldToScreen(p.x,p.z);
+  if(Math.hypot(point.x-q.x,point.y-q.y)<25)return p;
+ }
+ return null;
+}
+editorCanvas.addEventListener("pointerdown",e=>{
+ if(!editorDraft||editorTestRunning)return;
+ const point=canvasPoint(e),p=findEditorPiece(point);
+ if(p){
+  selectedPiece=p.id;editorDragging=true;
+  editorDragOffset={x:p.x-point.x/13+editorCanvas.width/2/13,z:p.z-(point.y-45)/13};
+  editorCanvas.setPointerCapture(e.pointerId);drawEditor();
+ }else selectedPiece=null;
+});
+editorCanvas.addEventListener("pointermove",e=>{
+ if(!editorDragging||!editorDraft)return;
+ const p=editorDraft.segments.find(v=>v.id===selectedPiece);if(!p)return;
+ const q=canvasPoint(e);
+ if(editorView==="top"){p.x=(q.x-editorCanvas.width/2)/13;p.z=Math.max(0,(q.y-45)/13)}
+ else {p.x=(q.x-editorCanvas.width/2)/18;p.z=Math.max(0,(q.y-60)/8)}
+ drawEditor();
+});
+editorCanvas.addEventListener("pointerup",()=>editorDragging=false);
+editorCanvas.addEventListener("pointercancel",()=>editorDragging=false);
+editorCanvas.addEventListener("dragover",e=>e.preventDefault());
+editorCanvas.addEventListener("drop",e=>{
+ e.preventDefault();const type=e.dataTransfer.getData("text/plain");if(!EDITOR_TYPES.some(v=>v.type===type))return;
+ const q=canvasPoint(e);
+ const x=editorView==="top"?(q.x-editorCanvas.width/2)/13:(q.x-editorCanvas.width/2)/18;
+ const z=editorView==="top"?(q.y-45)/13:(q.y-60)/8;
+ addEditorPiece(type,x,Math.max(0,z));
+});
+function saveEditorDraft(){
+ if(!editorDraft)return;
+ const name=prompt("Nom de ce niveau :",editorDraft.name);
+ if(name===null)return;
+ editorDraft.name=name.trim()||"Niveau sans nom";
+ const index=customLevels.findIndex(v=>v.id===editorDraft.id);
+ if(index>=0)customLevels[index]=JSON.parse(JSON.stringify(editorDraft));
+ else customLevels.push(JSON.parse(JSON.stringify(editorDraft)));
+ saveCustomLevels();editorName.textContent=editorDraft.name;
+ alert("Niveau enregistré sur cet appareil !");
+}
+function testEditorLevel(){
+ if(!editorDraft)return;
+ editorTestRunning=true;editorTestProgress=0;editor.style.display="none";
+ document.getElementById("editorTestBar").style.display="block";
+ function frame(){
+  if(!editorTestRunning)return;
+  editorTestProgress+=.7;
+  const max=Math.max(20,...editorDraft.segments.map(p=>p.z+5));
+  if(editorTestProgress>max)editorTestProgress=0;
+  editorView="3d";editor.style.display="block";
+  document.getElementById("editorSidebar").style.display="none";
+  drawEditor();
+  // Chariot animé pour parcourir le tracé en mode test.
+  const q=editorWorldToScreen(0,editorTestProgress);
+  editorCtx.fillStyle="#ff3b30";editorCtx.beginPath();editorCtx.arc(q.x,q.y,10,0,Math.PI*2);editorCtx.fill();
+  editorTestFrame=requestAnimationFrame(frame);
+ }
+ frame();
+}
+function stopEditorTest(){
+ editorTestRunning=false;cancelAnimationFrame(editorTestFrame);
+ document.getElementById("editorTestBar").style.display="none";
+ editor.style.display="block";
+ document.getElementById("editorSidebar").style.display="";
+ drawEditor();
+}
+document.getElementById("editorBack").onclick=()=>{editor.style.display="none";openLocalLevels()};
+document.getElementById("editorSave").onclick=saveEditorDraft;
+document.getElementById("editorViewTop").onclick=()=>{editorView="top";drawEditor()};
+document.getElementById("editorView3D").onclick=()=>{editorView="3d";drawEditor()};
+document.getElementById("editorTest").onclick=testEditorLevel;
+document.getElementById("editorTestReturn").onclick=stopEditorTest;
+document.getElementById("editorNew").onclick=()=>{if(confirm("Créer un nouveau niveau ? Les modifications non enregistrées seront perdues.")){editorDraft=makeDraft("Nouveau niveau");selectedPiece=null;editorName.textContent=editorDraft.name;drawEditor()}};
+document.getElementById("editorManage").onclick=()=>{editor.style.display="none";openLocalLevels()};
+window.addEventListener("resize",()=>{if(editor.style.display==="block")resizeEditorCanvas()});
+loadCustomLevels();
+
+/* =========================================
+   PLEIN ÉCRAN
+========================================= */
+const fullscreenButton=document.getElementById("fullscreenButton");
+function updateFullscreenButton(){
+ fullscreenButton.textContent=document.fullscreenElement?"⛶ QUITTER LE PLEIN ÉCRAN":"⛶ PLEIN ÉCRAN";
+}
+fullscreenButton.addEventListener("click",async()=>{
+ try{
+  if(document.fullscreenElement)await document.exitFullscreen();
+  else await document.documentElement.requestFullscreen();
+ }catch(error){fullscreenButton.textContent="Plein écran indisponible"}
+});
+document.addEventListener("fullscreenchange",updateFullscreenButton);
+
 
 /* =========================================
    INITIALISATION
